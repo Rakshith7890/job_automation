@@ -237,6 +237,7 @@ def cmd_apply(app: App) -> int:
                 continue
             if r.scam and r.scam.safety is Safety.CAUTION and r.id not in app.args.ids:
                 continue
+            page = None
             try:
                 page = b.open(r.job.url)
                 seen = b.verify(page, r.job)
@@ -248,6 +249,8 @@ def cmd_apply(app: App) -> int:
                 pdf = app.resume_for(r, job)
             except (BrowserError, ResumeError) as e:
                 print(f"  {e}")
+                if page:
+                    page.close()
                 continue
             tab = {"page": page, "row": r, "pdf": pdf}
             page.on("popup", lambda new, t=tab: t.update(page=new))

@@ -1,6 +1,7 @@
 """Dashboard, outreach, scheduling, notifications, security and the whole flow."""
 import json
 import re
+import shutil
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -236,6 +237,10 @@ def run_apply(home, make_job, monkeypatch, html, answers):
     return out
 
 
+latex = pytest.mark.skipif(not shutil.which("pdflatex"), reason="LaTeX is not installed")
+
+
+@latex
 def test_whole_flow_prepares_then_waits_for_you(home, make_job, monkeypatch, needs_chrome, capsys):
     row, resumes, sent, history = run_apply(home, make_job, monkeypatch, FORM, ["fill", "submitted", "no", "submitted", "yes", "done"])
     assert row.status is Status.APPLIED and row.follow_up
@@ -268,6 +273,7 @@ def test_status_commands(home, make_job, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda p="": "no")
     cli.main(["status", jid, "Applied"])
     assert cli.main(["show", jid]) == 0 and "Applied" not in capsys.readouterr().out.split("History")[-1]
-    for c in (["list"], ["rescore"], ["dashboard", "--public"], ["export", "x.csv"], ["follow-ups"], ["check"], ["outreach", jid, "linkedin"], ["resume", jid]):
+    for c in (["list"], ["rescore"], ["dashboard", "--public"], ["export", "x.csv"], ["follow-ups"], ["check"], ["outreach", jid, "linkedin"]):
         assert cli.main(c) == 0, c
+    assert cli.main(["resume", jid]) == (0 if shutil.which("pdflatex") else 1)
     assert cli.main(["show", "999"]) == 2
