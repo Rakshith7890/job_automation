@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="referrer" content="no-referrer"><title>Job search</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1d2126;--dim:#626a73;--line:#dfe2e5;--accent:#1f5fa8;--good:#24693a;--warn:#8a5a00;--bad:#a82a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--card:#1d2125;--ink:#e8eaec;--dim:#9aa3ac;--line:#343a40;--accent:#7db4f0;--good:#7cc992;--warn:#e3b45c;--bad:#f08c8c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1360px;margin:0 auto;padding:24px 20px 60px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:32px 0 10px}
+.dim{color:var(--dim)}a{color:var(--accent)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:18px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}.tile b{display:block;font-size:24px;font-variant-numeric:tabular-nums}.tile span{color:var(--dim);font-size:13px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.filters label{font-size:12px;color:var(--dim)}input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+button{width:auto;cursor:pointer}:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bar{display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}
+th{font-size:12px;white-space:nowrap}th button{border:0;background:none;padding:0;font-weight:600;color:var(--dim)}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+details{max-width:460px}summary{cursor:pointer}ul{margin:4px 0;padding-left:18px}.empty{padding:28px;text-align:center;color:var(--dim)}
+</style></head><body><main>
+<h1>Job search</h1><div class="dim" id="when"></div>
+<div class="tiles" id="tiles"></div>
+<div class="filters" id="filters"></div>
+<div class="bar"><span id="count" class="dim" role="status"></span><button id="reset">Clear filters</button><button id="csv">Download these as CSV</button></div>
+<div class="wrap"><table><thead id="head"></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden></div></div>
+<div id="companies"></div>
+<p class="dim">Match scores are this tool's own estimate. They are not an employer's score and don't predict a result.</p>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k.filter(x=>x!=null));return e};
+const link=(u,t)=>/^(https?:\/\/|file:\/\/)/i.test(u||'')?el('a',{href:u,target:'_blank',rel:'noopener noreferrer'},t):document.createTextNode(t);
+$('when').textContent='Updated '+new Date(D.made).toLocaleString();
+for(const[k,v]of D.tiles)$('tiles').append(el('div',{className:'tile'},el('b',{},String(v)),el('span',{},k)));
+const uniq=k=>[...new Set(D.jobs.map(j=>j[k]).filter(Boolean))].sort();
+const F=[['q','Search','text'],['title','Job title','text'],['company','Company',uniq('company')],['location','Location','text'],['level','Experience asked for',['Not stated','0 to 1 years','2 to 3 years','4 or more years']],
+['minScore','Lowest score',D.public?null:'number'],['days','Posted within',['1 day','3 days','7 days','30 days']],['workplace','Workplace',uniq('workplace')],['status','Status',D.public?null:uniq('status')],['safety','Safety',uniq('safety')]].filter(f=>f[2]);
+const inp={};for(const[k,n,t]of F){const i=Array.isArray(t)?el('select',{},el('option',{value:''},'Any'),...t.map(o=>el('option',{value:o},o))):el('input',{type:t});if(t==='number'){i.min=0;i.max=100}
+inp[k]=i;i.addEventListener('input',draw);$('filters').append(el('label',{},n,i))}
+const lvl=j=>j.years==null?'Not stated':j.years<2?'0 to 1 years':j.years<4?'2 to 3 years':'4 or more years';
+const day=j=>j.posted?new Date(j.posted).toLocaleDateString():'Not given';
+const pay=j=>j.salary||'';
+const C=[['score','Score',1],['title','Job'],['company','Company'],['location','Location'],['posted','Posted'],['salary','Pay'],['status','Status',1],['safety','Safety'],['source','Source']].filter(c=>!(D.public&&c[2]));
+let sort=[D.public?'posted':'score',-1];
+$('head').append(el('tr',{},...C.map(([k,n])=>{const b=el('button',{},n);b.onclick=()=>{sort=[k,sort[0]===k?-sort[1]:(k==='score'||k==='posted'?-1:1)];draw()};return el('th',{'data-k':k,scope:'col'},b)}),el('th',{scope:'col'},'Details')));
+function view(){const v=k=>inp[k]?inp[k].value.trim().toLowerCase():'';const has=(a,b)=>!b||(a||'').toLowerCase().includes(b);
+return D.jobs.filter(j=>has([j.title,j.company,j.location,(j.skills||[]).join(' ')].join(' '),v('q'))&&has(j.title,v('title'))&&(!v('company')||j.company.toLowerCase()===v('company'))&&has(j.location,v('location'))
+&&(!v('level')||lvl(j).toLowerCase()===v('level'))&&(!v('minScore')||j.score>=+v('minScore'))&&(!v('days')||(j.posted&&Date.now()-new Date(j.posted)<=parseInt(v('days'))*864e5))
+&&(!v('workplace')||j.workplace===v('workplace'))&&(!v('status')||j.status.toLowerCase()===v('status'))&&(!v('safety')||j.safety.toLowerCase()===v('safety')))
+.sort((a,b)=>{const x=a[sort[0]],y=b[sort[0]];if(x==null||x==='')return 1;if(y==null||y==='')return -1;return(typeof x==='number'?x-y:String(x).localeCompare(String(y)))*sort[1]})}
+const list=(h,x)=>x&&x.length?el('div',{},el('strong',{},h),el('ul',{},...x.map(t=>el('li',{},t)))):null;
+function draw(){const v=view();$('count').textContent=`${v.length} of ${D.jobs.length} jobs`;
+document.querySelectorAll('th[data-k]').forEach(t=>t.setAttribute('aria-sort',t.dataset.k===sort[0]?(sort[1]>0?'ascending':'descending'):'none'));
+$('empty').hidden=!!v.length;$('empty').textContent=D.jobs.length?'No jobs match these filters.':'No jobs yet. Run discover to look for some.';
+$('rows').replaceChildren(...v.map(j=>{const cell={score:()=>el('td',{className:'n'},String(j.score),el('div',{className:'dim'},j.category)),title:()=>el('td',{},link(j.url,j.title),el('div',{className:'dim'},[j.id?'#'+j.id:'',j.workplace].filter(Boolean).join(' · '))),
+company:()=>el('td',{},j.company),location:()=>el('td',{},j.location||'Not given'),posted:()=>el('td',{className:'n'},day(j)),salary:()=>el('td',{className:'n'},pay(j)),
+status:()=>el('td',{},j.status,j.follow_up?el('div',{className:'dim'},'Follow up '+j.follow_up):null),safety:()=>el('td',{className:{'No warnings':'good',Caution:'warn',Suspicious:'bad'}[j.safety]},j.safety),source:()=>el('td',{className:'dim'},j.source)};
+const d=el('details',{},el('summary',{},'Show'),list('Why it matches',j.reasons),list('Missing',j.missing),list('Rules it out',j.blockers),list('Check yourself',j.check),list('Warning signs',j.warnings),j.auth?list('Work authorization',[j.auth]):null,j.notes?list('Notes',[j.notes]):null,j.resume?el('div',{},link(j.resume,'Open the latest resume')):null);
+return el('tr',{},...C.map(c=>cell[c[0]]()),el('td',{},d))}))}
+$('reset').onclick=()=>{Object.values(inp).forEach(i=>i.value='');draw()};
+$('csv').onclick=()=>{const K=['id','title','company','location','posted','salary','workplace','score','category','status','safety','source','url'].filter(k=>!D.public||!['id','score','category','status'].includes(k));
+const q=x=>{let s=x==null?'':String(x);if(typeof x==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+const b=new Blob(['\ufeff'+[K.join(','),...view().map(j=>K.map(k=>q(j[k])).join(','))].join('\r\n')],{type:'text/csv'});const a=el('a',{href:URL.createObjectURL(b),download:'jobs.csv'});a.click();URL.revokeObjectURL(a.href)};
+if(D.companies.length){const t=el('table',{},el('thead',{},el('tr',{},...['Company','Jobs found','Applied','Interviews','Offers','Rejected'].map(h=>el('th',{scope:'col'},h)))),el('tbody',{},...D.companies.map(r=>el('tr',{},...r.map((x,i)=>el('td',{className:i?'n':''},String(x)))))));
+$('companies').append(el('h2',{},'By company'),el('div',{className:'wrap'},t))}
+draw();
+</script></body></html>

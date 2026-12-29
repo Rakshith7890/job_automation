@@ -1,0 +1,3 @@
+#!/bin/sh
+# Turn on once with: git config core.hooksPath .githooks
+if command -v python3 >/dev/null 2>&1; then exec python3 -m jobassist scan --staged; else exec python -m jobassist scan --staged; fi
