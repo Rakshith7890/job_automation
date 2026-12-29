@@ -1,0 +1,60 @@
+# To change these privately, copy this file to config/settings.local.yaml. Git ignores that copy.
+private_dir: private
+
+search:
+  target_roles:
+    - Data Scientist
+    - Data Engineer
+    - Machine Learning Engineer
+    - AI Engineer
+    - Applied AI Engineer
+    - Generative AI Engineer
+    - LLM Engineer
+    - Software Engineer
+    - Data Analyst
+    - Business Intelligence Engineer
+    - Analytics Engineer
+    - Applied Scientist
+  exclude_title_words: [senior, sr, staff, principal, lead, manager, director, head, vp, president, distinguished, fellow, architect, iii, iv, v, intern, internship]
+  target_companies: []        # leave empty for all
+  exclude_companies: []
+  employment_types: [full-time, contract]
+  us_only: true
+  keep_unknown_location: true # keep "Remote" with no country, marked for you to check
+  max_age_days: 7
+  fresh_hours: 24
+  keep_undated: true
+
+matching:
+  weights: {skills: 35, experience: 25, education: 15, projects: 15, preferences: 10}
+  strong: 80
+  good: 65
+  moderate: 50
+  max_experience_gap_years: 2 # a stated minimum this far above yours rules the job out
+
+resume:
+  max_pages: 1
+  projects: 3
+  bullets_per_job: 4
+  bullets_per_project: 2
+  coverage_target: 0.8
+
+applications:
+  batch_size: 3
+  company_cooldown_days: 30
+  company_cooldowns: {}       # for example {Stripe: 90}
+  follow_up_days: 7
+
+schedule:
+  timezone: America/New_York
+  times: ["10:00", "12:00"]
+
+notifications:
+  console: true
+  desktop: false
+  email: {enabled: false}
+
+llm:
+  enabled: false
+  allow_candidate_data: false # must also be true before any profile text leaves your computer
+  model: claude-opus-5-6

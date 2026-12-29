@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jobassist"
+version = "0.1.0"
+description = "Job discovery, transparent matching, truthful resume tailoring and human-reviewed applications"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[project.scripts]
+jobassist = "jobassist.cli:main"
+
+[tool.setuptools]
+packages = ["jobassist", "jobassist.sources", "jobassist.resume", "jobassist.browser"]
+
+[tool.setuptools.package-data]
+jobassist = ["templates/*", "browser/*.js"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["latex: needs a LaTeX engine", "browser: needs Playwright Chromium"]

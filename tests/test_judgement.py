@@ -1,0 +1,121 @@
+"""Analysis, eligibility, scoring and scam checks."""
+import pytest
+
+from jobassist.analysis import analyze
+from jobassist.config import Matching
+from jobassist.matching import match
+from jobassist.models import Safety
+from jobassist.scam import check
+from jobassist.skills import find_skills, mentions
+
+
+def m(job, profile):
+    return match(job, analyze(job.description, job.title), profile, Matching())
+
+
+def test_sections_split_required_from_preferred(make_job):
+    a = analyze(make_job().description)
+    assert {"Python", "SQL", "Machine Learning", "Airflow"} <= set(a.required_skills)
+    assert set(a.preferred_skills) == {"Snowflake", "Docker", "Kubernetes"}
+    assert (a.min_years, a.years_verified, a.degree) == (1, True, 2)
+
+
+@pytest.mark.parametrize("line,years", [
+    ("3+ years of experience in data", 3), ("Minimum of five years of professional experience", 5), ("two (2) years of work experience", 2),
+    ("2-4 years of experience", 2), ("0 to 3 years experience in analytics", 0), ("For over 20 years our company has been working in health", None),
+    ("Equity vests over 4 years of working here", None), ("You must be 18 years of age", None),
+])
+def test_years(line, years):
+    assert analyze(f"Requirements:\n- {line}").min_years == years
+
+
+def test_years_alternatives_and_minimums():
+    assert analyze("Requirements:\n5+ years of experience in software\n3+ years of experience with SQL").min_years == 5
+    assert analyze("Requirements:\nBS degree and 5+ years of experience\nMS degree and 2+ years of experience").min_years == 2
+
+
+@pytest.mark.parametrize("text,skill,present", [
+    ("Go to market strategy", "Go", False), ("Services in Go and Rust", "Go", True), ("R&D team", "R", False), ("Python, R, SQL", "R", True),
+    ("You excel at details", "Excel", False), ("Advanced Excel", "Excel", True), ("JavaScript apps", "Java", False), ("C++ and C#", "C++", True),
+    ("sparked interest", "Spark", False), ("storage drag", "RAG", False), ("html pages", "Machine Learning", False),
+])
+def test_ambiguous_skill_names(text, skill, present):
+    assert mentions(text, skill) is present
+
+
+def test_skill_aliases():
+    assert find_skills("sklearn and k8s with Postgres") == ["Scikit-learn", "Kubernetes", "PostgreSQL"]
+
+
+@pytest.mark.parametrize("line,blocked", [
+    ("We are unable to sponsor visas at this time.", True), ("Must be authorized to work without sponsorship now or in the future.", True),
+    ("Visa sponsorship is not available.", True), ("We do sponsor visas!", False), ("Visa sponsorship available.", False),
+    ("Will you now or in the future require sponsorship?", False), ("You must be a U.S. citizen.", True),
+    ("Applicants must be a U.S. citizen or permanent resident.", False), ("U.S. citizenship is not required.", False),
+    ("Active Secret clearance required.", True), ("Ability to obtain a security clearance is required.", False), ("A security clearance is not required.", False),
+])
+def test_authorization_blockers(line, blocked, make_job, profile):
+    r = m(make_job(description=make_job().description + "\n" + line), profile)
+    assert (not r.eligible) is blocked
+    if blocked:
+        assert r.category == "Ineligible" and r.blockers[0].verified and r.blockers[0].evidence
+
+
+def test_unknown_authorization_is_asked_not_guessed(make_job, profile):
+    profile.work_authorization.requires_sponsorship = None
+    r = m(make_job(description="We cannot sponsor visas."), profile)
+    assert r.eligible and any("sponsor" in c for c in r.check_yourself)
+
+
+def test_score_does_not_hide_a_blocker(make_job, profile):
+    good = m(make_job(), profile)
+    bad = m(make_job(description=make_job().description + "\nWe do not sponsor visas."), profile)
+    assert good.category == "Strong match" and bad.score == good.score and bad.category == "Ineligible"
+
+
+def test_experience_gap_and_phd(make_job, profile):
+    assert not m(make_job(description="Requirements:\n8+ years of experience in data science"), profile).eligible
+    assert not m(make_job(description="Requirements:\nPhD in Statistics"), profile).eligible
+    assert m(make_job(description="Requirements:\nMaster's or PhD in Statistics"), profile).eligible
+
+
+def test_missing_skills_are_named(make_job, profile):
+    r = m(make_job(description="Requirements:\nScala and Kubernetes and Python"), profile)
+    assert {x.text for x in r.missing} >= {"Scala", "Kubernetes"} and "Python" not in {x.text for x in r.missing}
+
+
+def test_weights_are_applied(make_job, profile):
+    r = m(make_job(), profile)
+    assert r.score == round(sum(r.parts[k] * r.weights[k] for k in r.parts), 1)
+
+
+@pytest.mark.parametrize("text", [
+    "A registration fee of $50 applies.", "You will purchase a laptop and we will reimburse you.", "Salary is paid in Bitcoin.",
+    "We will mail you a check to deposit.", "Please send your bank account details.", "Do not worry, just pay the training fee.",
+])
+def test_scams_are_caught(text, make_job):
+    r = check(make_job(description=text))
+    assert r.safety is Safety.SUSPICIOUS and r.reasons
+
+
+@pytest.mark.parametrize("text", [
+    "We will never ask you to pay an application fee.", "Beware of fraud: we do not ask for bank account details.",
+    "Perks include gift cards on your birthday.", "Build fraud models for a cryptocurrency exchange.", "We pay well and value our deposits team.",
+    "Improve Social Security benefits systems.",
+])
+def test_honest_posts_are_not_flagged(text, make_job):
+    assert check(make_job(description=text)).safety is Safety.OK
+
+
+def test_links(make_job):
+    assert check(make_job(url="https://bit.ly/x")).safety is Safety.SUSPICIOUS
+    assert check(make_job(url="https://acme-careers.xyz/1")).safety is Safety.CAUTION
+    assert check(make_job(url="https://careers.acme.com/1")).safety is Safety.OK
+    assert check(make_job(url="https://greenhouse.io.evil.com/1")).safety is Safety.CAUTION
+
+
+def test_html_list_items_are_not_mistaken_for_headings():
+    from jobassist.normalize import html_to_text
+    t = html_to_text("<h3>Preferred qualifications</h3><ul><li><p>Experience with Spark</p></li><li>Kafka</li></ul>")
+    assert t.splitlines() == ["Preferred qualifications", "- Experience with Spark", "- Kafka"]
+    assert analyze(t).preferred_skills == ["Spark", "Kafka"]

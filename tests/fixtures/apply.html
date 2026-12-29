@@ -1,0 +1,27 @@
+<!doctype html><title>Apply</title><body>
+<h1>Data Scientist</h1><p>Acme is hiring. Requirements: Python.</p>
+<form id="f" action="/submitted" method="get">
+ <label for="fn">First Name *</label><input id="fn" name="first" required>
+ <label for="ln">Last Name</label><input id="ln" name="last">
+ <label>Email <input name="email" type="email"></label>
+ <label for="ph">Phone</label><input id="ph" name="phone" value="999">
+ <div><label>LinkedIn Profile</label><div><input name="urls[LinkedIn]"></div></div>
+ <label for="re">Reference email</label><input id="re" name="ref_email">
+ <label for="st">State</label><select id="st" name="state"><option>Choose</option><option>Texas</option><option>Utah</option></select>
+ <label for="cc">Country</label><input id="cc" role="combobox" name="country"><ul id="opts" hidden><li role="option">United Arab Emirates</li><li role="option">United States</li></ul>
+ <label class="up">Resume/CV <input type="file" name="resume" style="display:none"><span>Attach</span></label>
+ <label class="up">Cover Letter <input type="file" name="cover"></label>
+ <fieldset><legend>How did you hear about us?</legend><label><input type="radio" name="hear" value="1">A friend</label><label><input type="radio" name="hear" value="2">Company website</label></fieldset>
+ <fieldset><legend>Will you now or in the future require sponsorship?</legend><label><input type="radio" name="q1" value="y">Yes</label><label><input type="radio" name="q1" value="n">No</label></fieldset>
+ <label for="g">Gender</label><select id="g" name="gender"><option>Choose</option><option>Female</option><option>Male</option></select>
+ <label for="w">Why do you want to work here? *</label><textarea id="w" name="why"></textarea>
+ <label><input type="checkbox" name="ok">I agree to the terms</label>
+ <button type="submit">Submit application</button>
+</form>
+<script>
+ const c=document.getElementById('cc'),o=document.getElementById('opts');
+ c.addEventListener('input',()=>{o.hidden=!c.value});
+ o.addEventListener('click',e=>{c.value=e.target.textContent;o.hidden=true});
+ // A hostile page that tries to send itself as soon as the email is typed
+ document.querySelector('[name=email]').addEventListener('input',()=>{document.getElementById('f').submit();document.getElementById('f').requestSubmit()});
+</script></body>

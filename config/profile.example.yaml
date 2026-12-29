@@ -1,0 +1,96 @@
+# A made-up person. `python -m jobassist init` copies this to private/profile.yaml for you to replace.
+# Write only things that are true and that you could explain in an interview.
+contact:
+  first_name: Jordan
+  last_name: Example
+  email: jordan@example.com
+  phone: "555-010-0199"
+  city: Austin
+  state: TX
+  country: United States
+  linkedin: https://www.linkedin.com/in/jordan-example
+  github: https://github.com/jordan-example
+  website: ""
+
+headline: Data scientist
+
+# Leave a line as null if you are unsure. The app then asks you to check instead of guessing.
+work_authorization:
+  authorized_in_us: true
+  requires_sponsorship: true   # now or in the future
+  us_citizen: false
+  security_clearance: false
+
+education:
+  - {degree: master, title: M.S. in Data Science, field: Data Science, school: Example State University, location: "Austin, TX", start: "2023", end: "2025", gpa: "3.8/4.0"}
+  - {degree: bachelor, title: B.Tech in Computer Science, field: Computer Science, school: Sample Institute of Technology, location: "Hyderabad, India", start: "2018", end: "2022"}
+
+experience:
+  - title: Data Scientist
+    company: Sample Retail Co
+    location: Austin, TX
+    start: 2025-06
+    end: null
+    industry: retail
+    achievements:
+      - {text: "Built a demand forecasting model in Python and XGBoost for 1,200 products, reducing forecast error by 14%", skills: [Python, XGBoost, Forecasting, Machine Learning]}
+      - {text: "Automated daily feature pipelines with Airflow and SQL on Snowflake, cutting refresh time from 5 hours to 50 minutes", skills: [Airflow, SQL, Snowflake, ETL]}
+      - {text: "Designed A/B tests for promotion pricing with store managers and presented results to 3 business teams", skills: [A/B Testing, Statistics, Communication]}
+      - {text: "Deployed the forecasting service as a Docker container on AWS with weekly drift monitoring", skills: [Docker, AWS, MLOps]}
+  - title: Data Analyst
+    company: Demo Health Analytics
+    location: Hyderabad, India
+    start: 2022-07
+    end: 2023-07
+    industry: healthcare
+    achievements:
+      - {text: "Wrote SQL models that joined claims data from 6 systems into one reporting layer", skills: [SQL, Data Modeling]}
+      - {text: "Built 9 Tableau dashboards used weekly by operations leaders", skills: [Tableau, Data Visualization]}
+      - {text: "Cleaned and validated patient records in Python and Pandas, removing 11% duplicate rows", skills: [Python, Pandas, Data Quality]}
+
+projects:
+  - name: Policy Question Answering
+    stack: [Python, LangChain, FAISS, FastAPI]
+    date: "2025"
+    achievements:
+      - {text: "Built a retrieval-augmented question answering service over 4,000 policy pages with cited sources", skills: [RAG, LLMs, LangChain, Vector Databases, NLP]}
+      - {text: "Measured answer quality on 150 hand-labelled questions and raised correct answers from 68% to 84%", skills: [LLM Evaluation]}
+  - name: Churn Prediction
+    stack: [Python, Scikit-learn, SQL]
+    date: "2024"
+    achievements:
+      - {text: "Trained gradient boosting models on 70,000 customer records and reached 0.87 ROC AUC", skills: [Scikit-learn, Machine Learning, Classification]}
+      - {text: "Explained drivers of churn with SHAP values for a non-technical audience", skills: [Statistics, Communication]}
+  - name: Streaming Taxi Dashboard
+    stack: [Kafka, Spark, PostgreSQL]
+    date: "2024"
+    achievements:
+      - {text: "Processed 2 million trip events with Kafka and Spark Structured Streaming into PostgreSQL", skills: [Kafka, Spark, PostgreSQL, Data Pipelines]}
+      - {text: "Added data quality checks that rejected malformed events before loading", skills: [Data Quality]}
+  - name: Low-resource Text Classification
+    kind: research
+    stack: [PyTorch, Hugging Face]
+    date: "2025"
+    achievements:
+      - {text: "Fine-tuned multilingual transformers for a graduate thesis on classifying short texts in 3 languages", skills: [PyTorch, Hugging Face, NLP, Deep Learning, Fine-tuning]}
+
+skills:
+  Languages: [Python, SQL, R]
+  Machine Learning: [Scikit-learn, XGBoost, PyTorch, Machine Learning, Deep Learning, NLP, Forecasting, Statistics, A/B Testing]
+  Generative AI: [LLMs, RAG, LangChain, Hugging Face, Vector Databases, Fine-tuning]
+  Data Engineering: [Airflow, Spark, Kafka, Snowflake, ETL, Data Modeling, Data Pipelines, Data Quality]
+  Cloud and Tools: [AWS, Docker, Git, FastAPI, PostgreSQL, MLOps]
+  Analytics: [Tableau, Pandas, NumPy, Data Visualization]
+
+certifications: [AWS Certified Cloud Practitioner]
+
+preferences:
+  locations: ["Austin, TX", "Dallas, TX", "New York, NY"]
+  willing_to_relocate: true
+  workplace: [remote, hybrid, on-site]
+  minimum_salary: 85000
+
+# Your own answers to ordinary questions. Questions about visas, demographics or legal matters are
+# always left for you, even if you add them here.
+approved_answers:
+  - {question: how did you hear about, answer: Company website}
