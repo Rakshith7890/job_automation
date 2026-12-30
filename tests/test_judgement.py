@@ -83,6 +83,26 @@ def test_experience_gap_and_phd(make_job, profile):
     assert m(make_job(description="Requirements:\nMaster's or PhD in Statistics"), profile).eligible
 
 
+def test_years_limit(make_job, profile):
+    cfg = Matching(max_required_years=2)
+    three = analyze_and_match("Requirements:\n- 3+ years of experience in data science", make_job, profile, cfg)
+    assert not three.eligible and "your limit is 2" in three.blockers[0].text
+    assert analyze_and_match("Requirements:\n- 2+ years of experience in data science", make_job, profile, cfg).eligible
+
+
+def test_no_sponsorship_ranks_lower(make_job, profile):
+    w = profile.work_authorization
+    w.requires_sponsorship, w.authorized_until, w.student_authorization = True, "2099-01", True
+    text = "Requirements:\n- Python\nVisa sponsorship is not available for this role."
+    plain, lower = (analyze_and_match(text, make_job, profile, Matching(no_sponsorship_penalty=n)) for n in (0, 15))
+    assert lower.eligible and abs(plain.score - lower.score - 15) < 0.11
+
+
+def analyze_and_match(text, make_job, profile, cfg):
+    job = make_job(description=text)
+    return match(job, analyze(text), profile, cfg)
+
+
 def test_missing_skills_are_named(make_job, profile):
     r = m(make_job(description="Requirements:\nScala and Kubernetes and Python"), profile)
     assert {x.text for x in r.missing} >= {"Scala", "Kubernetes"} and "Python" not in {x.text for x in r.missing}

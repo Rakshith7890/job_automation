@@ -53,6 +53,8 @@ class Matching(Strict):
     good: float = 65
     moderate: float = 50
     max_experience_gap_years: float = Field(2, ge=0)
+    max_required_years: float | None = Field(None, ge=0)     # never show a job that requires more than this
+    no_sponsorship_penalty: float = Field(0, ge=0, le=50)    # points taken off when it says it won't sponsor and you will need it
 
     @model_validator(mode="after")
     def _order(self):

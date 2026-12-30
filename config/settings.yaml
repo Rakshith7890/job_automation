@@ -32,6 +32,8 @@ matching:
   good: 65
   moderate: 50
   max_experience_gap_years: 2 # a stated minimum this far above yours rules the job out
+  max_required_years: null    # set 2 to never see a job that requires 3 or more years
+  no_sponsorship_penalty: 0   # points taken off when a posting says it won't sponsor a visa and you will need one
 
 resume:
   max_pages: 1.5             # from 1 to 2

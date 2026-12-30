@@ -70,7 +70,13 @@ def eligibility(a: JobAnalysis, job: Job, p: Profile, cfg: Matching) -> tuple[li
     elif w.requires_sponsorship and not a.offers_sponsorship:
         check.append("It doesn't say whether it sponsors visas")
     yrs = p.years()
-    if a.min_years is not None and a.min_years - yrs > cfg.max_experience_gap_years:
+    limit = cfg.max_required_years
+    if a.min_years is not None and limit is not None and a.min_years > limit:
+        if a.years_verified:
+            stated(f"Requires {a.min_years:g}+ years, and your limit is {limit:g}", a.years_evidence)
+        else:
+            check.append(f"It mentions {a.min_years:g}+ years, above your limit of {limit:g}. Skip it unless that is only a preference")
+    elif a.min_years is not None and a.min_years - yrs > cfg.max_experience_gap_years:
         if a.years_verified:
             stated(f"Requires {a.min_years:g}+ years and you have {yrs:g}", a.years_evidence)
         else:
@@ -178,6 +184,9 @@ def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
     parts = {k: round(v, 3) for k, v in dict(skills=skills, experience=experience, education=education, projects=projects, preferences=preferences).items()}
     weights = cfg.weights.model_dump()
     score = round(sum(parts[k] * weights[k] for k in parts), 1)
+    if cfg.no_sponsorship_penalty and a.no_sponsorship and p.work_authorization.requires_sponsorship:
+        score = round(max(0.0, score - cfg.no_sponsorship_penalty), 1)
+        reasons.append("It says it won't sponsor visas, so it ranks lower")
     blockers, check = eligibility(a, job, p, cfg)
     if blockers:
         category, rec = "Ineligible", "Skip it: " + "; ".join(b.text for b in blockers)
