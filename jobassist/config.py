@@ -27,7 +27,7 @@ class Search(Strict):
     employment_types: list[str] = ["full-time", "contract"]
     us_only: bool = True
     keep_unknown_location: bool = True
-    max_age_days: int = Field(7, ge=1, le=90)
+    max_age_days: int = Field(7, ge=1, le=365)
     fresh_hours: int = Field(24, ge=1)
     keep_undated: bool = True
 

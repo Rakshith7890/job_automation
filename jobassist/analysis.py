@@ -41,12 +41,12 @@ ASIDE = re.compile(r"\b(?:ideally|preferably)\b", re.I)
 REQ_LINE = re.compile(r"\b(must|required|requires|minimum|at least|need to have)\b", re.I)
 
 YEARS = re.compile(
-    r"(?P<a>\d{1,2})(?:\.\d)?\s*\+?\s*(?:(?:-|–|—|to)\s*(?P<b>\d{1,2})\s*\+?\s*)?(?:years?|yrs?)\b", re.I)
+    r"(?P<a>\d{1,2})(?:\.\d)?\s*\+?\s*(?:(?:-|–|—|to)\s*(?P<b>\d{1,2})\s*\+?\s*)?(?:or more\s+)?(?:years?|yrs?)\b", re.I)
 WORD_NUM = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
 
 
 def _years_in(line: str) -> tuple[float, float | None] | None:
-    s = re.sub(rf"\b({'|'.join(WORD_NUM)})\b(?=\s*(?:\(\d+\)\s*)?(?:\+|-|–|to|years?|yrs?))|\b({'|'.join(WORD_NUM)})(?=\(\d+\))", lambda m: WORD_NUM[(m[1] or m[2]).lower()], line, flags=re.I)
+    s = re.sub(rf"\b({'|'.join(WORD_NUM)})\b(?=\s*(?:\(\d+\)\s*)?(?:\+|-|–|to|or more|years?|yrs?))|\b({'|'.join(WORD_NUM)})(?=\(\d+\))", lambda m: WORD_NUM[(m[1] or m[2]).lower()], line, flags=re.I)
     s = re.sub(r"(\d+)\s*\(\d+\)", r"\1", s)
     found = []
     for m in YEARS.finditer(s):

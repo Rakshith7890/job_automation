@@ -201,6 +201,11 @@ def test_years_far_from_the_word_experience():
     assert a.min_years == 4 and a.years_verified
 
 
+def test_seven_or_more_years():
+    a = analyze("Requirements:\n- Seven or more years of experience in network security engineering")
+    assert a.min_years == 7 and a.years_verified
+
+
 def test_years_instead_of_a_degree_are_not_a_firm_minimum():
     a = analyze("Basic Qualifications:\n- Bachelor's Degree in Engineering, or at least 6 years of experience in network engineering")
     assert not a.years_verified
