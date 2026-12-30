@@ -145,6 +145,7 @@ def test_chosen_lines_cover_different_skills():
     assert _best([a, b, c], {"Python": 3, "SQL": 3, "Docker": 3}, 2) == [b, c]
 
 
+@latex
 def test_your_own_summary_is_used_and_checked(profile, make_job, settings):
     from jobassist.analysis import enrich
     job = make_job()
