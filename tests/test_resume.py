@@ -134,6 +134,11 @@ def test_projects_go_first_for_the_titles_you_choose(profile, make_job, settings
     p.projects[-2].highlight_for = ["Network Analyst"]
     a = enrich(make_job())
     assert _Plan(p, a, settings, title="Junior Network Analyst").work[0][0].name == p.projects[-2].name
+    marked = p.projects[0].name
+    p.projects[0].highlight_for = ["Data Scientist"]
+    settings.resume.projects = len(p.projects)
+    names = [x.name for x, _ in _Plan(p, a, settings, title="Junior Network Analyst").work if x.kind == "project"]
+    assert marked not in names or names[-1] == marked
 
 
 def test_chosen_lines_cover_different_skills():
@@ -153,3 +158,14 @@ def test_your_own_summary_is_used_and_checked(profile, make_job, settings):
     assert "Loves tidy data." in " ".join(make_resume(profile, job, a, settings, own_summary="Loves tidy data.").tex.split())
     with pytest.raises(ResumeError):
         make_resume(profile, job, a, settings, own_summary="Expert in Kubernetes with 12 years of experience.")
+
+
+def test_later_skill_groups_appear_only_when_asked(profile, make_job, settings):
+    from jobassist.analysis import enrich
+    from jobassist.resume.build import _Plan, _render
+    p = profile.model_copy(deep=True)
+    p.skills = {f"Group {i}": ["Excel"] for i in range(5)} | {"Containers": ["Kubernetes"]}
+    def tex_for(text):
+        a = enrich(make_job(description=text))
+        return _render(p, a, _Plan(p, a, settings))[0]
+    assert "Containers" in tex_for("Requirements:\n- Kubernetes") and "Containers" not in tex_for("Requirements:\n- SQL")

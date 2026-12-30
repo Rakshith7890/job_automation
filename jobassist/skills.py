@@ -31,7 +31,7 @@ VOCAB: dict[str, list[str]] = {
     "REST APIs": ["REST API", "RESTful"], "FastAPI": [], "Flask": [], "Django": [], "React": [], "Node.js": ["nodejs"], "Spring": ["spring boot"],
     "GraphQL": [], "Microservices": [], "Distributed Systems": [],
     "Tableau": [], "Power BI": ["powerbi"], "Looker": [], "Excel": [], "Data Visualization": ["data visualisation", "dashboards", "dashboarding"],
-    "Cisco": ["Catalyst", "IOS-XE", "IOS XE", "NX-OS", "CCNA", "CCNP"], "Juniper": ["Junos"], "Arista": [], "Palo Alto": ["PAN-OS"], "Fortinet": ["FortiGate", "FortiOS"], "Meraki": [],
+    "Cisco": ["Catalyst", "IOS-XE", "IOS XE", "NX-OS", "CCNA", "CCNP"], "Juniper": ["Junos", "Juniper Junos"], "Arista": [], "Palo Alto": ["PAN-OS"], "Fortinet": ["FortiGate", "FortiOS"], "Meraki": [],
     "Routing and Switching": ["routing & switching", "routers and switches", "switches and routers", "routing protocols", "switching and routing"],
     "BGP": [], "OSPF": [], "EIGRP": [], "MPLS": [], "HSRP": ["VRRP"], "VXLAN": ["EVPN"], "SD-WAN": ["SDWAN"], "TCP/IP": ["TCP / IP"],
     "VLANs": ["VLAN"], "STP": ["spanning tree"], "EtherChannel": ["LACP", "port channel"], "LAN/WAN": ["LAN", "WAN", "LANs", "WANs"],
@@ -43,7 +43,8 @@ VOCAB: dict[str, list[str]] = {
     "AutoCAD": [], "Visio": [], "Subnetting": ["IP addressing", "subnets"], "OSI Model": ["OSI layers", "OSI reference model", "OSI"], "HTTP": ["HTTPS"], "Ethernet": [],
     "5G": ["5G NR"], "LTE": ["4G"], "RAN": ["O-RAN", "Open RAN", "radio access network"], "IoT": ["IIoT", "internet of things"], "Bluetooth": ["BLE"], "MQTT": [], "Zigbee": [],
     "Satellite Communications": ["satcom", "satellite communication", "satellite networks"], "RF": ["radio frequency"], "Transmission Lines": ["transmission line"],
-    "Optical Networking": ["DWDM", "fiber optic", "fiber optics", "optical transport"], "Embedded Systems": ["embedded software", "firmware"],
+    "Optical Networking": ["DWDM", "fiber optic", "fiber optics", "optical transport"], "Embedded Systems": ["embedded software", "firmware"], "RTOS": ["real-time operating system", "real-time operating systems", "real time operating systems"],
+    "Jupyter": ["Google Colab"], "Operating Systems": ["operating system"], "Computer Architecture": [],
     "Communication": ["communicate", "communicator"], "Stakeholder Management": ["stakeholders", "cross-functional"], "Agile": ["scrum"],
     "Leadership": ["mentoring"], "Problem Solving": ["problem-solving"],
 }

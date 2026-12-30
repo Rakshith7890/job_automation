@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import shutil
 import sys
 import webbrowser
@@ -149,13 +150,25 @@ def cmd_check_sources(app: App) -> int:
     return 1 if bad else 0
 
 
+def _same_role(j) -> tuple[str, str]:
+    """Large employers post one role many times, once per site or opening."""
+    title = j.title
+    for place in re.split(r"[;/]", j.location):
+        title = title.replace(place.strip(), "") if place.strip() else title
+    return j.company.casefold(), re.sub(r"\s+[-–|]\s+[^-–|]+,\s*[A-Z]{2}$", "", title).strip(" -–|,").casefold()
+
+
 def cmd_list(app: App) -> int:
     a = app.args
     rows = [r for r in app.tr.rows(*([Status(a.status)] if a.status else [])) if a.all or a.status or r.status not in (Status.INELIGIBLE, Status.SUSPICIOUS)]
     rows = [r for r in rows if not r.match or r.match.score >= a.min_score]
-    for r in rows[: a.limit]:
-        print(line(r))
-    print(f"{min(len(rows), a.limit)} of {len(rows)} shown.")
+    groups: dict = {}
+    for r in rows:
+        groups.setdefault(r.id if a.each else _same_role(r.job), []).append(r)
+    for g in list(groups.values())[: a.limit]:
+        more = "" if len(g) == 1 else f"  and {len(g) - 1} more like it: {', '.join(f'#{r.id}' for r in g[1:6])}{', ...' if len(g) > 6 else ''}"
+        print(line(g[0]) + more)
+    print(f"{min(len(groups), a.limit)} of {len(groups)} roles shown, from {len(rows)} postings." + ("" if a.each or len(groups) == len(rows) else " Use --each to list every posting."))
     return 0
 
 
@@ -455,7 +468,7 @@ def parser() -> argparse.ArgumentParser:
     add("check-sources", cmd_check_sources, "see which job sources still answer")
     add("discover", cmd_discover, "look for jobs now")
     add("rescore", cmd_rescore, "score jobs again after you change your profile")
-    add("list", cmd_list, "list jobs, best first", (["--status"], {"choices": states}), (["--min-score"], {"type": float, "default": 0}), (["--limit"], {"type": int, "default": 25}), (["--all"], {"action": "store_true", "help": "include ineligible and suspicious ones"}))
+    add("list", cmd_list, "list jobs, best first", (["--status"], {"choices": states}), (["--min-score"], {"type": float, "default": 0}), (["--limit"], {"type": int, "default": 25}), (["--all"], {"action": "store_true", "help": "include ineligible and suspicious ones"}), (["--each"], {"action": "store_true", "help": "list every posting instead of grouping the same role"}))
     add("show", cmd_show, "explain one job's score", jid)
     add("resume", cmd_resume, "tailor resumes", ids)
     add("apply", cmd_apply, "open and fill applications for you to review", ids, (["--batch"], {"type": int, "choices": range(1, 6), "help": "how many tabs"}))

@@ -21,6 +21,7 @@ from .pdf import ResumeError, compile_pdf, inspect_pdf
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 
 
+GROUPS_SHOWN = 5    # skill groups after the fifth appear only when the job names something in them
 STUDIED_SHOWN = 8  # keeps the coursework line from crowding out the work
 
 
@@ -130,8 +131,9 @@ class _Plan:
         w = _weights(a)
         self.w = w
         self.jobs = [(e, _best(e.achievements, w, st.resume.bullets_per_job)) for e in sorted(p.experience, key=lambda e: e.start, reverse=True)]
-        first = {x.name for x in p.projects if any(slug(t) in slug(title) for t in x.highlight_for)}
-        ranked = sorted(p.projects, key=lambda x: (x.name not in first, -(sum(_value(y, w) for y in x.achievements) + sum(w.get(canonical(s), 0) for s in x.stack))))
+        # Projects marked for this title come first, unmarked ones next, and ones marked for other titles last
+        place = {x.name: 1 if not x.highlight_for else 0 if any(slug(t) in slug(title) for t in x.highlight_for) else 2 for x in p.projects}
+        ranked = sorted(p.projects, key=lambda x: (place[x.name], -(sum(_value(y, w) for y in x.achievements) + sum(w.get(canonical(s), 0) for s in x.stack))))
         chosen = ranked[: st.resume.projects]
         research = [x for x in chosen if x.kind == "research"]
         for extra in research[1:]:  # at most one research entry, beside the projects
@@ -169,7 +171,8 @@ def _render(p: Profile, a: JobAnalysis, plan: _Plan, title: str = "", own_summar
             links.append(rf"\href{{{safe}}}{{{tex(shown)}}}")
     place = ", ".join(x for x in (ct.city, ct.state) if x)
     contact = [tex(x) for x in (place, ct.phone, ct.email) if x] + links
-    skills = [(tex(k), [tex(s) for s in sorted(v, key=lambda s: canonical(s) not in asked)]) for k, v in p.skills.items() if v]
+    skills = [(tex(k), [tex(s) for s in sorted(v, key=lambda s: canonical(s) not in asked)]) for i, (k, v) in enumerate(p.skills.items())
+              if v and (i < GROUPS_SHOWN or asked & {canonical(s) for s in v})]
     if p.studied:
         near = sorted(p.studied, key=lambda s: canonical(s) not in asked)
         skills.append((tex("Coursework and Labs"), [tex(s) for s in near[:STUDIED_SHOWN]]))

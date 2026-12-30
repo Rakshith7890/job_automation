@@ -277,3 +277,15 @@ def test_status_commands(home, make_job, monkeypatch, capsys):
         assert cli.main(c) == 0, c
     assert cli.main(["resume", jid]) == (0 if shutil.which("pdflatex") else 1)
     assert cli.main(["show", "999"]) == 2
+
+
+def test_list_groups_the_same_role(home, make_job, capsys):
+    from jobassist.cli import _same_role
+    a, b = (make_job(source_id=str(i), title=f"Technician - {c}", company="Acme", location=c, url=f"https://acme.com/{i}") for i, c in enumerate(("Austin, TX", "Reno, NV")))
+    assert _same_role(a) == _same_role(b) == ("acme", "technician")
+    assert _same_role(make_job(title="Technician - Afton, TX", company="Acme", location="TBD")) == ("acme", "technician")
+    assert _same_role(make_job(title="Senior Technician", company="Acme")) != _same_role(a)
+    seed(home, a), seed(home, b)
+    capsys.readouterr()
+    assert cli.main(["list", "--all"]) == 0 and "1 more like it" in capsys.readouterr().out
+    assert cli.main(["list", "--all", "--each"]) == 0 and "more like it" not in capsys.readouterr().out

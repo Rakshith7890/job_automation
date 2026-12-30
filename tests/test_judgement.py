@@ -189,6 +189,11 @@ def test_other_roles_need_a_close_match(profile, settings):
     assert close("Requirements:\n- Python, SQL, Airflow and Snowflake\n- Docker")
     assert not close("Requirements:\n- Python\n- Rust, Scala, Go, Kubernetes and Terraform")
     assert not close("Requirements:\n- Python, SQL, Airflow and Snowflake\n- U.S. citizenship is required")
+    wants_a_year = "Requirements:\n- 1+ years of experience with Python, SQL, Airflow and Snowflake\n- Docker"
+    assert close(wants_a_year)
+    for e in profile.experience:  # the same skills, but only from courses and projects
+        e.counts_as_professional = False
+    assert not close(wants_a_year)
 
 
 def test_years_far_from_the_word_experience():

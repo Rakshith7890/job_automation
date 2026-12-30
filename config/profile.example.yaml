@@ -77,6 +77,7 @@ projects:
     achievements:
       - {text: "Fine-tuned multilingual transformers for a graduate thesis on classifying short texts in 3 languages", skills: [PyTorch, Hugging Face, NLP, Deep Learning, Fine-tuning]}
 
+# The first five groups are always shown. Later ones appear only for jobs that ask for something in them.
 skills:
   Languages: [Python, SQL, R]
   Machine Learning: [Scikit-learn, XGBoost, PyTorch, Machine Learning, Deep Learning, NLP, Forecasting, Statistics, A/B Testing]
@@ -86,7 +87,8 @@ skills:
   Analytics: [Tableau, Pandas, NumPy, Data Visualization]
 
 # Things you know only from courses or labs. They are labelled that way on a resume and count half in the score.
-# Each degree above can also have `coursework: [Course name, ...]`, and each project `highlight_for: [Job title, ...]`.
+# Each degree above can also have `coursework: [Course name, ...]`, and each project `highlight_for: [Job title, ...]`,
+# which puts it first for those titles and last for others.
 studied: []
 
 certifications: [AWS Certified Cloud Practitioner]

@@ -196,7 +196,12 @@ def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
 
 
 def close_match(r: MatchResult, a: JobAnalysis, p: Profile, cfg: Matching) -> bool:
-    """The bar for roles outside the main search: eligible, a good score, and most of the technical skills are yours."""
+    """The bar for roles outside the main search: eligible, a good score, and most of the technical skills are yours.
+
+    If the posting asks for a year or more of experience, half of its skills must be ones you used at work, not only in courses or projects.
+    """
     c = Candidate(p)
+    if (a.min_years or 0) >= 1 and _share(c.professional, a.all_skills) < 0.5:
+        return False
     hits = _share(c.all, a.all_skills, c.studied) * len(a.all_skills)
     return r.eligible and r.score >= cfg.good and hits >= 4 and hits >= 0.6 * len(a.all_skills)
