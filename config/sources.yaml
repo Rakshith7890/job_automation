@@ -1,0 +1,34 @@
+# Which public job sources to read. Copy to config/sources.local.yaml to change privately.
+# `board` is the name in the company's careers address, such as jobs.lever.co/<board>.
+# Companies change providers: `python -m jobassist check-sources` tells you which ones still answer.
+sources:
+  - {type: greenhouse, company: Stripe, board: stripe}
+  - {type: greenhouse, company: Databricks, board: databricks}
+  - {type: greenhouse, company: Anthropic, board: anthropic}
+  - {type: greenhouse, company: Airbnb, board: airbnb}
+  - {type: greenhouse, company: Coinbase, board: coinbase}
+  - {type: greenhouse, company: Scale AI, board: scaleai}
+  - {type: greenhouse, company: Datadog, board: datadog}
+  - {type: greenhouse, company: Figma, board: figma}
+  - {type: greenhouse, company: Robinhood, board: robinhood}
+  - {type: greenhouse, company: Reddit, board: reddit}
+  - {type: greenhouse, company: Affirm, board: affirm}
+  - {type: greenhouse, company: Instacart, board: instacart}
+  - {type: lever, company: Palantir, board: palantir}
+  - {type: ashby, company: OpenAI, board: openai}
+  - {type: ashby, company: Ramp, board: ramp}
+  - {type: ashby, company: Notion, board: notion}
+  - {type: ashby, company: Cohere, board: cohere}
+  - {type: smartrecruiters, company: AbbVie, board: AbbVie, search: [data scientist, data engineer, software engineer]}
+  - {type: smartrecruiters, company: Intuitive, board: Intuitive, search: [data scientist, data engineer, software engineer]}
+  - {type: smartrecruiters, company: Bosch, board: BoschGroup, search: [data scientist, data engineer, software engineer]}
+  - {type: smartrecruiters, company: Experian, board: Experian, search: [data scientist, data engineer, software engineer]}
+  - {type: workday, company: NVIDIA, board: nvidia, host: nvidia.wd5.myworkdayjobs.com, site: NVIDIAExternalCareerSite, search: [data scientist, machine learning engineer, software engineer], max_results: 40}
+  - {type: workday, company: Capital One, board: capitalone, host: capitalone.wd12.myworkdayjobs.com, site: Capital_One, search: [data scientist, data engineer, data analyst], max_results: 40}
+  - {type: amazon, company: Amazon, search: [data scientist, data engineer, machine learning engineer, business intelligence engineer], max_results: 100}
+  - {type: remoteok}
+  # Remotive asks for only a few requests a day, so it is read at most every 6 hours.
+  - {type: remotive, min_hours_between_runs: 6}
+  - {type: arbeitnow}
+  # A company's own careers page that publishes standard JobPosting data:
+  - {type: careers_page, enabled: false, company: Example, urls: ["https://example.com/careers/data-scientist"]}

@@ -1,0 +1,30 @@
+# Private data: never commit any of this
+.env
+.env.*
+!.env.example
+private/
+config/profile.yaml
+config/settings.local.yaml
+config/sources.local.yaml
+*.db
+*.db-*
+*.sqlite*
+*.pdf
+*.tex
+!jobassist/templates/*.tex
+browser-profile/
+cookies*.json
+storage_state*.json
+demo_output/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.DS_Store
