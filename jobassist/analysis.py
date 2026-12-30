@@ -85,6 +85,8 @@ def _degree(line: str) -> int:
     return min(found)
 
 
+VISA = re.compile(r"visa|immigra|h-?1b|work (?:authori|permit)|authori[sz]\w+ to work|green card|applicant|candidate|employment|future|(?:this|the) (?:role|position)|(?:unable|able|not|n.t|cannot|do|will) (?:to )?sponsor|sponsorship (?:is |will )?(?:not|un)")
+STUDENT = re.compile(r"\b(?:OPT|CPT|F-?1)\b(?! codes?| coding)")
 NEG = re.compile(r"\b(not|no|never|without|isn.t|doesn.t|don.t)\b", re.I)
 
 
@@ -94,18 +96,33 @@ OBTAIN = re.compile(r"(?:eligib\w+|willing\w*|abilit\w+|able)\b[^.]{0,40}?\b(?:o
 def _authorization(sentences: list[str], a: JobAnalysis) -> None:
     for s in sentences:
         low = s.lower()
-        if "sponsor" in low:
+        # Most uses of the word are about executives and events, so it must be about working
+        if "sponsor" in low and VISA.search(low):
             refuses = re.search(
                 r"(?:not|unable|cannot|can.t|won.t|don.t|doesn.t|no)\b[^.]{0,60}\bsponsor|sponsorship[^.]{0,40}\b(?:not|unavailable)\b|without[^.]{0,60}sponsor", low)
             conditional = re.search(r"\b(do you|will you|are you)\b", low)
-            if refuses and not conditional and not re.search(r"not (?:a problem|an issue)|no (?:limit|issue)", low):
+            if refuses and not conditional and not re.search(r"not (?:a problem|an issue)|no (?:limit|issue)|(?:every|all) (?:role|candidate|position)", low):
                 a.no_sponsorship = a.no_sponsorship or s
+                if re.search(r"\bfuture\b|\bat any (?:time|point)\b|\bever\b|\blater\b", low):
+                    a.never_sponsorship = a.never_sponsorship or s
             elif re.search(r"\b(?:we|do|does|will|can|able to|offer|provide|available)\b[^.]{0,40}sponsor|sponsorship[^.]{0,30}available", low) and not refuses and not conditional:
                 a.offers_sponsorship = a.offers_sponsorship or s
-        if re.search(r"\b(?:u\.?s\.?|united states)\s+citizen", low) and re.search(r"\b(must|require[sd]?|only|need)\b", low):
+        if re.search(r"\b(?:u\.?s\.?|united states)\s+citizen", low) and re.search(r"\b(must|require[sd]?|only|need|restricted|limited)\b", low):
+            residents = re.search(r"permanent resident|green card", low) and not re.search(r"authori[sz]ed to|visa holder|regardless|asylee", low)
             open_to_others = re.search(r"permanent resident|green card|lawful|asylee|refugee|or (?:be )?(?:otherwise )?authorized", low)
             if not open_to_others and not re.search(r"(?:not|n.t)\s+(?:be\s+)?(?:required|require|need)|regardless", low):
                 a.citizenship = a.citizenship or s
+            elif residents and re.search(r"\blicen[cs]", low):
+                a.export_license = a.export_license or s
+            elif residents and not NEG.search(low):
+                a.us_person = a.us_person or s
+        if re.search(r"\b(?:u\.?s\.?|united states) persons?\b", low) and re.search(r"\b(?:must|require[sd]?|only|are an?|restricted|status|verif\w+)\b", low) and not NEG.search(low):
+            if re.search(r"\blicen[cs]", low):
+                a.export_license = a.export_license or s
+            else:
+                a.us_person = a.us_person or s
+        if STUDENT.search(s) and re.search(r"\b(?:no|not|unable|cannot|can.t|won.t|don.t)\b", low) and not re.search(r"\b(?:accepted|welcome|eligible|okay|ok)\b", low):
+            a.no_student_permit = a.no_student_permit or s
         if re.search(r"\b(?:security |secret |ts/sci |top secret |active )+clearance\b|\bts/sci\b", low):
             if re.search(r"\b(must|require[sd]?|active|current|hold|possess)\b", low) and not NEG.search(low) and not PREF_LINE.search(low) \
                     and not (OBTAIN.search(low) and (re.search(r"\bor\b[^.]{0,60}" + OBTAIN.pattern, low) or not re.search(r"\b(?:active|current|hold|possess)\b", low))):
@@ -188,5 +205,5 @@ def enrich(job: Job) -> JobAnalysis:
     job.required_skills, job.preferred_skills = a.required_skills, a.preferred_skills
     if a.min_years is not None:
         job.experience_text = f"{a.min_years:g}" + (f" to {a.max_years:g}" if a.max_years else "+") + " years"
-    job.work_authorization = " | ".join(x for x in (a.citizenship, a.clearance, a.no_sponsorship, a.offers_sponsorship) if x)[:600]
+    job.work_authorization = " | ".join(x for x in dict.fromkeys((a.citizenship, a.us_person, a.clearance, a.no_sponsorship, a.never_sponsorship, a.no_student_permit, a.offers_sponsorship)) if x)[:600]
     return a

@@ -18,7 +18,10 @@ headline: Data scientist
 work_authorization:
   authorized_in_us: true
   requires_sponsorship: true   # now or in the future
+  authorized_until: null       # for example "2028-05", if you can work without sponsorship until then
+  student_authorization: false # true if you work on OPT, STEM OPT or CPT
   us_citizen: false
+  permanent_resident: false
   security_clearance: false
 
 education:
@@ -85,6 +88,7 @@ skills:
 certifications: [AWS Certified Cloud Practitioner]
 
 preferences:
+  # For anywhere in the US, use: locations: []  with willing_to_relocate: true
   locations: ["Austin, TX", "Dallas, TX", "New York, NY"]
   willing_to_relocate: true
   workplace: [remote, hybrid, on-site]

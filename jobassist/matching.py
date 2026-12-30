@@ -45,8 +45,21 @@ def eligibility(a: JobAnalysis, job: Job, p: Profile, cfg: Matching) -> tuple[li
             check.append("It asks for a security clearance, and your profile doesn't say")
     elif a.clearance_later and not w.us_citizen:
         check.append("You would need to be eligible for a US clearance, which normally requires citizenship")
+    if a.us_person and w.us_citizen is not True and w.permanent_resident is not True:
+        if w.us_citizen is False and w.permanent_resident is False:
+            stated("Open only to US citizens and permanent residents", a.us_person)
+        else:
+            check.append("It is open only to US citizens and permanent residents, and your profile doesn't say")
+    elif a.export_license and w.us_citizen is not True and w.permanent_resident is not True:
+        check.append("Export rules apply, so the employer may need a license to hire you")
+    if a.no_student_permit and w.student_authorization:
+        stated("Does not accept student work authorization such as OPT", a.no_student_permit)
     if a.no_sponsorship:
-        if w.requires_sponsorship:
+        if w.requires_sponsorship and a.never_sponsorship:
+            stated("Does not sponsor visas now or later, and you will need sponsorship", a.never_sponsorship)
+        elif w.requires_sponsorship and w.can_start_without_sponsorship():
+            check.append(f"It doesn't sponsor visas. You can work without that until {w.authorized_until}, so ask whether it would sponsor you later")
+        elif w.requires_sponsorship:
             stated("Does not sponsor visas, and you need sponsorship", a.no_sponsorship)
         elif w.requires_sponsorship is None:
             check.append("It does not sponsor visas, and your profile doesn't say whether you need that")
@@ -147,6 +160,8 @@ def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
         checks.append(1.0 if near else 0.8 if pr.willing_to_relocate else 0.3 if pr.willing_to_relocate is None else 0.0)
         if near:
             reasons.append("It is in a place you prefer")
+    elif not pr.locations and pr.willing_to_relocate:
+        checks.append(1.0)  # anywhere is fine
     if pr.minimum_salary and job.salary_max and job.salary_interval in ("year", ""):
         ok = job.salary_max >= pr.minimum_salary
         checks.append(1.0 if ok else 0.0)

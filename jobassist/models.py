@@ -104,9 +104,20 @@ class Contact(Strict):
 class WorkAuthorization(Strict):
     """None means "not stated": the app then flags the question rather than guessing."""
     authorized_in_us: bool | None = None
-    requires_sponsorship: bool | None = None
+    requires_sponsorship: bool | None = None  # now or later
+    authorized_until: str | None = None       # YYYY-MM: until then you can work without sponsorship
+    student_authorization: bool = False       # it comes from OPT, STEM OPT or CPT
     us_citizen: bool | None = None
+    permanent_resident: bool | None = None
     security_clearance: bool | None = None
+
+    @field_validator("authorized_until")
+    @classmethod
+    def _until(cls, v: str | None) -> str | None:
+        return _month(v) if v else None
+
+    def can_start_without_sponsorship(self, today: date | None = None) -> bool:
+        return bool(self.authorized_in_us and self.authorized_until and self.authorized_until > (today or date.today()).strftime("%Y-%m"))
 
 
 DEGREES = {"associate": 1, "bachelor": 2, "master": 3, "phd": 4}
@@ -229,6 +240,10 @@ class JobAnalysis(BaseModel):
     degree_verified: bool = False
     degree_evidence: str = ""
     no_sponsorship: str = ""
+    never_sponsorship: str = ""  # it rules out needing sponsorship later, too
+    no_student_permit: str = ""
+    export_license: str = ""     # others may be hired if a license is granted
+    us_person: str = ""          # citizens and permanent residents only
     offers_sponsorship: str = ""
     citizenship: str = ""
     clearance: str = ""

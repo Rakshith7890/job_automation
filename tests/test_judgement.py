@@ -53,7 +53,9 @@ def test_skill_aliases():
     ("We are unable to sponsor visas at this time.", True), ("Must be authorized to work without sponsorship now or in the future.", True),
     ("Visa sponsorship is not available.", True), ("We do sponsor visas!", False), ("Visa sponsorship available.", False),
     ("Will you now or in the future require sponsorship?", False), ("You must be a U.S. citizen.", True),
-    ("Applicants must be a U.S. citizen or permanent resident.", False), ("U.S. citizenship is not required.", False),
+    ("Applicants must be a U.S. citizen or permanent resident.", True), ("Must be a U.S. citizen, permanent resident, or otherwise authorized to work.", False),
+    ("This position is restricted to US citizens or lawful permanent residents", True), ("This position requires U.S. person status", True), ("Build executive sponsorship, not just a platform", False),
+    ("We do sponsor visas! However, we are not able to sponsor visas for every role", False), ("U.S. citizenship is not required.", False),
     ("Active Secret clearance required.", True), ("Ability to obtain a security clearance is required.", False), ("A security clearance is not required.", False),
 ])
 def test_authorization_blockers(line, blocked, make_job, profile):
@@ -146,3 +148,24 @@ def test_phrasing_from_real_postings():
 def test_thin_postings_are_not_strong_matches(make_job, profile):
     r = m(make_job(description="Requirements:\nPython"), profile)
     assert r.category != "Strong match" and r.parts["skills"] < 0.85
+
+
+@pytest.mark.parametrize("line,blocked", [
+    ("Visa sponsorship is not available for this position", False), ("Work authorization is required (CPT/OPT is accepted) - visa sponsorship is unavailable", False),
+    ("Authorization to work in the United States without current or future visa sponsorship.", True), ("We cannot consider candidates on OPT or CPT.", True),
+    ("Know CPT codes, not just ICD-10", False), ("Opt in to our newsletter, not required", False),
+])
+def test_working_now_without_sponsorship_but_needing_it_later(line, blocked, make_job, profile):
+    w = profile.work_authorization
+    w.authorized_until, w.student_authorization = "2099-01", True
+    r = m(make_job(description=line), profile)
+    assert (not r.eligible) is blocked
+    if "available" in line:
+        assert any("2099-01" in c for c in r.check_yourself)
+        w.authorized_until = "2020-01"
+        assert not m(make_job(description=line), profile).eligible
+
+
+def test_anywhere_in_the_us(make_job, profile):
+    profile.preferences.locations = []
+    assert m(make_job(location="Boise, ID"), profile).parts["preferences"] == 1
