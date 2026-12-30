@@ -55,7 +55,7 @@ To change roles, places, score weights or times, copy `config/settings.yaml` to 
 ## Every day
 
 ```bash
-python -m jobassist discover        # look now
+python -m jobassist discover        # look now; takes a few minutes, because it reads each site slowly
 python -m jobassist list            # best first
 python -m jobassist show 12         # why job 12 scored as it did
 python -m jobassist resume 12       # make a tailored resume
@@ -98,9 +98,12 @@ number or adds a technology is thrown away. It can still shift the meaning in wa
 Tested automatically: every module, each source's documented format, the PDF checks, and a full application on a
 local test form in a real browser, including a page that tries to submit itself.
 
+Tried on live data: all the sources in `config/sources.yaml` were read on 30 December 2026, and the rules were
+corrected against about 6,700 real postings. NVIDIA's Workday site answered some requests with "slow down". The program
+then stops reading that site until the next run.
+
 Not tested yet:
 
-- **Live job sources.** The adapters were written from the providers' formats and tested on samples. Run `check-sources`.
 - **Live application forms.** Sites differ, and Workday in particular needs an account and many steps. Expect to fill more by hand there.
 - **Desktop and email notifications**, and **AI rewording** against the real service.
 

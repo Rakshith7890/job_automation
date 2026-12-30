@@ -85,7 +85,7 @@ def cmd_init(app: App) -> int:
     if dst.exists():
         print(f"{dst} already exists, so it was left alone.")
         return 0
-    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.parent.mkdir(parents=True, exist_ok=True, mode=0o700)  # only your user account can open it
     shutil.copy(Path(app.args.settings).parent / "profile.example.yaml", dst)
     print(f"Made {dst} with a made-up person in it. Replace everything with your own details, then run: python -m jobassist check")
     return 0

@@ -111,14 +111,15 @@ def test_addresses_and_html():
 @pytest.mark.parametrize("title,role", [
     ("Machine Learning Engineer, Ads", "Machine Learning Engineer"), ("ML Engineer", "Machine Learning Engineer"), ("BI Engineer", "Business Intelligence Engineer"),
     ("Software Engineering Manager", None), ("GenAI Engineer", "Generative AI Engineer"), ("Account Executive", None), ("Software Developer", "Software Engineer"),
+    ("Data Center Electrical Engineer", None), ("Analog Design Engineer, AI for Chip Design", None), ("Data Platform Engineer", "Data Engineer"), ("AI/ML Engineer", "Machine Learning Engineer"),
 ])
 def test_roles(title, role, settings):
     assert role_of(title, settings.search.target_roles) == role
 
 
 @pytest.mark.parametrize("change,why", [
-    ({}, None), ({"title": "Senior Data Scientist"}, "level"), ({"title": "Data Scientist III"}, "level"), ({"title": "Chef"}, "role"), ({"location": "Berlin, Germany"}, "location"),
-    ({"employment_type": "internship"}, "employment type"), ({"posted_at": utcnow() - timedelta(days=9)}, "date"), ({"posted_at": None}, None),
+    ({}, None), ({"title": "Senior Data Scientist"}, "level"), ({"title": "Data Scientist III"}, "level"), ({"title": "Staff+ Software Engineer"}, "level"), ({"title": "Software Engineer (m/w/d)", "location": ""}, "location"), ({"title": "Chef"}, "role"), ({"location": "Berlin, Germany"}, "location"),
+    ({"employment_type": "internship"}, "employment type"), ({"posted_at": utcnow() - timedelta(days=9)}, "date"), ({"posted_at": None}, None), ({"source": "arbeitnow", "location": "Dietlikon"}, "location"), ({"location": "Dietlikon"}, None),
 ])
 def test_filters(change, why, make_job, settings):
     assert why_skip(make_job(**change), settings.search) == why
@@ -254,3 +255,24 @@ def test_csv_cannot_run_formulas(make_job, tracker, profile, settings, tmp_path)
     assert csv_safe("=HYPERLINK(1)") == "'=HYPERLINK(1)" and csv_safe(-5) == "-5"
     add(tracker, make_job(title="=Data Scientist"), profile, settings)
     assert tracker.export_csv(tmp_path / "x.csv") == 1 and "'=Data Scientist" in (tmp_path / "x.csv").read_text("utf-8-sig")
+
+
+def test_a_site_that_says_slow_down_is_left_alone():
+    from jobassist.http import RateLimited
+
+    class Busy(FakeHttp):
+        def json(self, url, method="GET", **k):
+            if method == "POST":
+                self.calls.append(url)
+                return {"jobPostings": [{"title": "Data Scientist", "externalPath": f"/job/{i}"} for i in range(20)]}
+            self.calls.append(url)
+            raise RateLimited("slow down")
+    http = Busy()
+    with pytest.raises(RateLimited):
+        fetch(http, SRC["workday"])
+    assert len(http.calls) == 2
+
+
+def test_unwanted_titles_cost_no_extra_requests():
+    http = FakeHttp()
+    assert fetch(http, SRC["workday"], lambda t: False) == [] and len(http.calls) == 1

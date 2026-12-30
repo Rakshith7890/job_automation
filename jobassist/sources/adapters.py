@@ -1,6 +1,6 @@
 """Adapters for public job APIs.
 
-To add a source, write a function that takes (http, source) and yields Jobs, and decorate it.
+To add a source, write a function that takes (http, source, want), yields a dict per job, and decorate it.
 """
 from __future__ import annotations
 
@@ -13,12 +13,13 @@ from bs4 import BeautifulSoup
 from pydantic import ValidationError
 
 from ..config import Source
-from ..http import Http, SourceError
+from ..http import Http, RateLimited, SourceError
 from ..models import Job
 from ..normalize import employment_type, html_to_text, parse_date, parse_salary, workplace_of
 
 log = logging.getLogger(__name__)
-ADAPTERS: dict[str, Callable[[Http, Source], Iterator[dict]]] = {}
+Want = Callable[[str], bool]  # is a job with this title worth a request of its own?
+ADAPTERS: dict[str, Callable[[Http, Source, Want], Iterator[dict]]] = {}
 
 
 def adapter(name: str):
@@ -28,19 +29,21 @@ def adapter(name: str):
     return wrap
 
 
-def fetch(http: Http, src: Source) -> list[Job]:
+def fetch(http: Http, src: Source, want: Want = lambda title: True) -> list[Job]:
     """All jobs from one source. A malformed posting is skipped and does not lose the others."""
     if src.type not in ADAPTERS:
         raise SourceError(f"unknown source type {src.type!r}; choose from {', '.join(sorted(ADAPTERS))}")
     jobs, bad = [], 0
     try:
-        for raw in ADAPTERS[src.type](http, src):
+        for raw in ADAPTERS[src.type](http, src, want):
             try:
                 jobs.append(_finish(raw, src))
             except (ValidationError, TypeError, ValueError, AttributeError):
                 bad += 1
-            if len(jobs) >= src.max_results:
-                break
+    except RateLimited as e:
+        if not jobs:
+            raise
+        log.warning("%s asked for fewer requests, so only %d of its postings were read this time (%s)", src.label, len(jobs), e)
     except (KeyError, TypeError, AttributeError, IndexError) as e:
         if not jobs:
             raise SourceError(f"{src.label} sent an unexpected format ({type(e).__name__})") from None
@@ -74,7 +77,7 @@ def _need(src: Source, *fields: str) -> None:
 
 
 @adapter("greenhouse")
-def greenhouse(http: Http, src: Source):
+def greenhouse(http: Http, src: Source, want: Want):
     _need(src, "board")
     data = http.json(f"https://boards-api.greenhouse.io/v1/boards/{quote(src.board)}/jobs?content=true")
     for j in data["jobs"]:
@@ -85,7 +88,7 @@ def greenhouse(http: Http, src: Source):
 
 
 @adapter("lever")
-def lever(http: Http, src: Source):
+def lever(http: Http, src: Source, want: Want):
     _need(src, "board")
     for j in http.json(f"https://api.lever.co/v0/postings/{quote(src.board)}?mode=json"):
         cat, pay = j.get("categories") or {}, j.get("salaryRange") or {}
@@ -99,7 +102,7 @@ def lever(http: Http, src: Source):
 
 
 @adapter("ashby")
-def ashby(http: Http, src: Source):
+def ashby(http: Http, src: Source, want: Want):
     _need(src, "board")
     data = http.json(f"https://api.ashbyhq.com/posting-api/job-board/{quote(src.board)}?includeCompensation=true")
     for j in data["jobs"]:
@@ -119,21 +122,23 @@ def ashby(http: Http, src: Source):
 
 
 @adapter("smartrecruiters")
-def smartrecruiters(http: Http, src: Source):
+def smartrecruiters(http: Http, src: Source, want: Want):
     _need(src, "board")
     base, seen = f"https://api.smartrecruiters.com/v1/companies/{quote(src.board)}/postings", set()
     for q in src.search or [""]:
         offset = 0
-        while len(seen) < src.max_results:
+        while len(seen) < src.max_results and offset < 1000:
             page = http.json(base, params={"q": q, "country": "us", "limit": 100, "offset": offset})
             rows = page["content"]
             for r in rows:
-                if r["id"] in seen or len(seen) >= src.max_results:
+                if r["id"] in seen or len(seen) >= src.max_results or not want(r.get("name") or ""):
                     continue
                 seen.add(r["id"])
                 loc = r.get("location") or {}
                 try:
                     d = http.json(f"{base}/{quote(str(r['id']))}")
+                except RateLimited:
+                    raise
                 except SourceError as e:
                     log.warning("%s: one posting could not be read (%s)", src.label, e)
                     continue
@@ -150,21 +155,23 @@ def smartrecruiters(http: Http, src: Source):
 
 
 @adapter("workday")
-def workday(http: Http, src: Source):
+def workday(http: Http, src: Source, want: Want):
     _need(src, "host", "board", "site")
     base, seen = f"https://{src.host}/wday/cxs/{quote(src.board)}/{quote(src.site)}", set()
     for q in src.search or [""]:
         offset = 0
-        while len(seen) < src.max_results:
+        while len(seen) < src.max_results and offset < 200:
             page = http.json(f"{base}/jobs", "POST", json={"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": q})
             rows = page["jobPostings"]
             for r in rows:
                 path = r.get("externalPath")
-                if not path or path in seen or len(seen) >= src.max_results:
+                if not path or path in seen or len(seen) >= src.max_results or not want(r.get("title") or ""):
                     continue
                 seen.add(path)
                 try:
                     d = http.json(base + path)["jobPostingInfo"]
+                except RateLimited:
+                    raise
                 except (SourceError, KeyError) as e:
                     log.warning("%s: one posting could not be read (%s)", src.label, e)
                     continue
@@ -180,7 +187,7 @@ def workday(http: Http, src: Source):
 
 
 @adapter("amazon")
-def amazon(http: Http, src: Source):
+def amazon(http: Http, src: Source, want: Want):
     seen = set()
     for q in src.search or [""]:
         data = http.json("https://www.amazon.jobs/en/search.json", params={
@@ -197,7 +204,7 @@ def amazon(http: Http, src: Source):
 
 
 @adapter("remoteok")
-def remoteok(http: Http, src: Source):
+def remoteok(http: Http, src: Source, want: Want):
     for j in http.json("https://remoteok.com/api"):
         if not j.get("position"):
             continue  # the first entry is their terms of use: link back and credit them, which the dashboard does
@@ -208,7 +215,7 @@ def remoteok(http: Http, src: Source):
 
 
 @adapter("remotive")
-def remotive(http: Http, src: Source):
+def remotive(http: Http, src: Source, want: Want):
     for j in http.json("https://remotive.com/api/remote-jobs")["jobs"]:
         pay = parse_salary(j.get("salary") or "") or (None, None, "", "")
         yield dict(source_id=j.get("id"), title=j.get("title"), company=j.get("company_name"), location=j.get("candidate_required_location") or "",
@@ -218,7 +225,7 @@ def remotive(http: Http, src: Source):
 
 
 @adapter("arbeitnow")
-def arbeitnow(http: Http, src: Source):
+def arbeitnow(http: Http, src: Source, want: Want):
     for page in range(1, 4):
         data = http.json("https://www.arbeitnow.com/api/job-board-api", params={"page": page})
         for j in data["data"]:
@@ -241,7 +248,7 @@ def _ld_jobs(node):
 
 
 @adapter("careers_page")
-def careers_page(http: Http, src: Source):
+def careers_page(http: Http, src: Source, want: Want):
     """A company's own page that carries the standard schema.org JobPosting data search engines read."""
     _need(src, "company", "urls")
     for url in src.urls:

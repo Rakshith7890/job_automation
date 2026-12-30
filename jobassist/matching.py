@@ -9,6 +9,10 @@ from .skills import canonical, find_skills
 DEG_NAME = {v: k for k, v in DEGREES.items()} | {4: "PhD"}
 
 
+SURE = 1.5      # how many skills' worth of doubt every score starts with
+FEW_SKILLS = 3  # below this, a job can't be called a strong match
+
+
 class Candidate:
     """The profile's skills, with where each one is evidenced."""
 
@@ -39,6 +43,8 @@ def eligibility(a: JobAnalysis, job: Job, p: Profile, cfg: Matching) -> tuple[li
             stated("Requires a security clearance you don't hold", a.clearance)
         elif w.security_clearance is None:
             check.append("It asks for a security clearance, and your profile doesn't say")
+    elif a.clearance_later and not w.us_citizen:
+        check.append("You would need to be eligible for a US clearance, which normally requires citizenship")
     if a.no_sponsorship:
         if w.requires_sponsorship:
             stated("Does not sponsor visas, and you need sponsorship", a.no_sponsorship)
@@ -80,6 +86,9 @@ def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
     else:
         skills = 0.5
         reasons.append("The posting names no recognisable skills, so the skill score is a neutral guess")
+    # Two matching skills out of two prove less than ten out of ten, so short lists are pulled towards the middle
+    n = len(a.all_skills)
+    skills = (skills * n + 0.5 * SURE) / (n + SURE)
     have = [s for s in a.all_skills if s in c.all]
     if have:
         reasons.append(f"You have {len(have)} of the {len(a.all_skills)} skills it names: {', '.join(have[:8])}")
@@ -120,7 +129,7 @@ def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
     if a.all_skills and c.projects:
         ranked = sorted(c.projects.items(), key=lambda kv: -len(kv[1] & set(a.all_skills)))[:3]
         covered = set().union(*(v for _, v in ranked)) & set(a.all_skills)
-        projects = min(1.0, len(covered) / max(1, min(len(a.all_skills), 6)))
+        projects = (min(1.0, len(covered) / min(n, 6)) * n + 0.5 * SURE) / (n + SURE)
         if ranked[0][1] & set(a.all_skills):
             reasons.append(f"Closest project: {ranked[0][0]}")
     else:
@@ -151,6 +160,8 @@ def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
     blockers, check = eligibility(a, job, p, cfg)
     if blockers:
         category, rec = "Ineligible", "Skip it: " + "; ".join(b.text for b in blockers)
+    elif score >= cfg.strong and n < FEW_SKILLS:
+        category, rec = "Good match", "Read it first: it names too few skills to be sure of the match"
     elif score >= cfg.strong:
         category, rec = "Strong match", "Prioritise this one"
     elif score >= cfg.good:

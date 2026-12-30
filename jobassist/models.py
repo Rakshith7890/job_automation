@@ -232,6 +232,7 @@ class JobAnalysis(BaseModel):
     offers_sponsorship: str = ""
     citizenship: str = ""
     clearance: str = ""
+    clearance_later: str = ""  # you may obtain it after joining
 
     @property
     def all_skills(self) -> list[str]:

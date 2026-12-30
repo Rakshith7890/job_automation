@@ -19,6 +19,10 @@ class SourceError(Exception):
     pass
 
 
+class RateLimited(SourceError):
+    """The site asked for fewer requests. The caller should stop, not move on to the next page."""
+
+
 class Http:
     def __init__(self, pause: float = 1.0, retries: int = 3, timeout: float = 25, session=None, sleep=time.sleep):
         self.s = session or requests.Session()
@@ -66,7 +70,8 @@ class Http:
             if attempt < self.retries - 1:
                 log.info("%s: %s, trying again", host, why)
                 self.sleep(wait)
-        raise SourceError(f"{host} did not answer after {self.retries} tries ({why})")
+        kind = RateLimited if why == "HTTP 429" else SourceError
+        raise kind(f"{host} did not answer after {self.retries} tries ({why})")
 
     def json(self, url: str, method: str = "GET", **kw):
         r = self.request(method, url, **kw)

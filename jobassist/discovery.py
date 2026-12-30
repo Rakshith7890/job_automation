@@ -17,27 +17,35 @@ from .sources import fetch
 from .tracker import Tracker
 
 log = logging.getLogger(__name__)
-EXPAND = {"ml": "machine learning", "ai": "ai artificial intelligence", "genai": "generative ai", "bi": "business intelligence", "swe": "software engineer",
-          "sde": "software engineer", "developer": "developer engineer", "llms": "llm", "scientists": "scientist", "engineers": "engineer", "analysts": "analyst"}
-
-
-def _words(s: str) -> set[str]:
-    return {x for w in slug(s).split() for x in EXPAND.get(w, w).split()} | set(slug(s).split())
+EXPAND = {"ml": "machine learning", "genai": "generative ai", "gen ai": "generative ai", "bi": "business intelligence", "swe": "software engineer", "sde": "software engineer",
+          "developer": "engineer", "llms": "llm", "scientists": "scientist", "engineers": "engineer", "analysts": "analyst"}
+# Words that may sit inside a role's name without changing the job, as in "Data Platform Engineer"
+INSIDE = "platform|software|infrastructure|pipeline|warehouse|ops|operations|product|solutions|research|applied|and|ai|machine learning"
 
 
 def role_of(title: str, roles: list[str]) -> str | None:
-    """The target role whose every word is in the title, preferring the most specific one."""
-    have = _words(title)
-    hits = [r for r in roles if set(slug(r).split()) <= have]
+    """The most specific target role that the title names. The words must belong together: a "Data Center
+    Electrical Engineer" is not a data engineer."""
+    text = slug(title).replace("+", "")
+    for k, v in EXPAND.items():
+        text = re.sub(rf"\b{k}\b", v, text)
+    hits = [r for r in roles if re.search(r"\b" + rf"(?: (?:{INSIDE}))? ".join(map(re.escape, slug(r).split())) + r"\b", text)]
     return max(hits, key=lambda r: len(r.split()), default=None)
+
+
+def wrong_level(title: str, s: Search) -> bool:
+    words = set(slug(title).replace("+", "").split())
+    return any(set(slug(w).split()) <= words for w in s.exclude_title_words)
+
+
+GERMAN = re.compile(r"\(\s*(?:[mfwdx]|all genders)(?:\s*/\s*(?:[mfwdx]|gn|div))+\s*\)|\(all genders\)", re.I)  # how job titles are written there
 
 
 def why_skip(j: Job, s: Search, now: datetime | None = None) -> str | None:
     now = now or utcnow()
-    words = set(slug(j.title).split())
     if not role_of(j.title, s.target_roles):
         return "role"
-    if any(set(slug(w).split()) <= words for w in s.exclude_title_words):
+    if wrong_level(j.title, s):
         return "level"
     company = norm_company(j.company)
     if s.target_companies and company not in {norm_company(c) for c in s.target_companies}:
@@ -48,6 +56,9 @@ def why_skip(j: Job, s: Search, now: datetime | None = None) -> str | None:
         return "employment type"
     if s.us_only:
         us = in_us(j.location)
+        # Arbeitnow lists European jobs, often by town alone
+        if us is None and (GERMAN.search(j.title) or j.source == "arbeitnow"):
+            us = False
         if us is False or (us is None and not s.keep_unknown_location):
             return "location"
     if j.posted_at is None:
@@ -89,7 +100,7 @@ def discover(st: Settings, sources: list[Source], profile: Profile, tr: Tracker,
             rep.resting.append(src.label)
             continue
         try:
-            jobs = fetch(http, src)
+            jobs = fetch(http, src, lambda title: bool(role_of(title, st.search.target_roles)) and not wrong_level(title, st.search))
         except SourceError as e:
             rep.failed[src.label] = str(e)
             log.warning("%s: %s", src.label, e)

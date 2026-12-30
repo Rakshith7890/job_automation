@@ -126,7 +126,7 @@ STATES = dict(zip(
     "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(),
     "alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|district of columbia".split("|")))
 US_CITIES = "san francisco|los angeles|new york city|nyc|seattle|austin|boston|chicago|denver|atlanta|dallas|houston|palo alto|mountain view|san jose|san diego|sunnyvale|menlo park|bay area|miami|philadelphia|pittsburgh|phoenix|portland|brooklyn|santa clara|bellevue|redmond|washington dc"
-FOREIGN = "canada|toronto|vancouver|montreal|ontario|quebec|united kingdom|uk|england|london|ireland|dublin|germany|berlin|munich|hamburg|frankfurt|france|paris|spain|madrid|barcelona|portugal|lisbon|italy|netherlands|amsterdam|belgium|switzerland|zurich|austria|vienna|sweden|stockholm|norway|denmark|finland|poland|warsaw|krakow|romania|czech|hungary|greece|turkey|israel|tel aviv|uae|dubai|saudi|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|chennai|singapore|japan|tokyo|korea|seoul|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|australia|sydney|melbourne|new zealand|brazil|sao paulo|mexico|argentina|colombia|chile|philippines|manila|vietnam|indonesia|malaysia|thailand|pakistan|egypt|nigeria|kenya|south africa|europe|emea|apac|latam|eu"
+FOREIGN = "canada|toronto|vancouver|montreal|ontario|quebec|united kingdom|uk|england|london|ireland|dublin|germany|berlin|munich|hamburg|frankfurt|france|paris|spain|madrid|barcelona|portugal|lisbon|italy|netherlands|amsterdam|belgium|switzerland|zurich|austria|vienna|sweden|stockholm|norway|denmark|finland|poland|warsaw|krakow|romania|czech|hungary|greece|turkey|israel|tel aviv|uae|dubai|saudi|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|chennai|singapore|japan|tokyo|korea|seoul|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|australia|sydney|melbourne|new zealand|brazil|sao paulo|mexico|argentina|colombia|chile|philippines|manila|vietnam|indonesia|malaysia|thailand|pakistan|egypt|nigeria|kenya|south africa|europe|emea|apac|latam|eu|asia|africa|oceania|bristol|manchester|edinburgh|scotland|wales|luxembourg|estonia|lithuania|latvia|ukraine|serbia|croatia|bulgaria|slovakia|hungarian|qatar|bangladesh|sri lanka|peru|costa rica|uruguay|zagreb|bucharest|prague|budapest|oslo|copenhagen|helsinki|milan|rome|cologne|stuttgart|dusseldorf|osaka|noida|kolkata|nederland|utrecht|lausanne|geneva|kuwait"
 
 
 def in_us(location: str) -> bool | None:
@@ -139,12 +139,12 @@ def in_us(location: str) -> bool | None:
     foreign = re.search(rf" ({FOREIGN}) ", s.replace(" new mexico ", " "))
     if not foreign and re.search(rf" ({US_CITIES}|{'|'.join(STATES.values())}) ", s):
         return True
-    parts = [p.strip() for p in re.split(r"[;,|/()]| - ", location)]
+    parts = [p.strip() for p in re.split(r"[;,|/()•]| - ", location)]
     if not foreign and any(p.split()[0] in STATES for p in parts if p and p.split()):
         return True
     if foreign:
         # "New York or London": open to the US as long as one listed place is.
-        others = [p for p in re.split(r"[;|/]| or ", location) if p.strip()]
+        others = [p for p in re.split(r"[;|/•]| or | and ", location) if p.strip()]
         return any(in_us(p) for p in others) if len(others) > 1 else False
     return None
 

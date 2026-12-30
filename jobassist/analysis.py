@@ -7,6 +7,9 @@ from .models import Job, JobAnalysis
 from .skills import SOFT, find_skills
 
 HEAD = [
+    ("preferred", r"strong candidates (?:may|might)|(?:not|n.t) (?:strictly )?required|added plus"),
+    ("required", r"\b(?:thrive|good fit|great fit|right fit|love to hear from you|do well)\b.*\bif\b|background (?:might|may)|what we (?:require|value)|what you.ll (?:need|bring)"),
+    ("other", r"what we offer|our (?:principles|benefits)|(?:to|how to) apply|how (?:and where )?we work|example|accommodation"),
     ("preferred", r"preferred|nice[- ]to[- ]have|bonus|\bplus(?:es)?\b|desired|ideally|stand out|extra credit|good to have"),
     ("required", r"requirement|required|qualification|must[- ]have|what (?:you|we).{0,6}(?:need|look|bring)|who you are|you have|you.ll bring|about you|skills|experience|looking for|you might be"),
     ("duties", r"responsibilit|what you.ll do|what you will do|you will|the role|duties|day[- ]to[- ]day|your impact|in this role"),
@@ -18,7 +21,7 @@ def _heading(line: str) -> str | None:
     if re.match(r"[-•·*]\s", line):  # a list item is never a heading
         return None
     bare = line.strip(" :*#-•").strip()
-    if not bare or len(bare) > 70 or bare.endswith((".", ",", ";")) or len(bare.split()) > 9:
+    if not bare or len(bare) > 90 or bare.endswith((".", ",", ";")) or len(bare.split()) > 14:
         return None
     if not (line.rstrip().endswith(":") or bare[0].isupper()):
         return None
@@ -29,10 +32,12 @@ def _heading(line: str) -> str | None:
     for name, pat in HEAD:
         if re.search(pat, bare, re.I):
             return name
-    return None
+    return "none" if line.rstrip().endswith(":") else None
 
 
 PREF_LINE = re.compile(r"\b(preferred|nice to have|a plus|is a bonus|bonus points|ideally|desirable|desired)\b", re.I)
+# "5+ years, ideally with Go": what comes before the word is still required
+ASIDE = re.compile(r"\b(?:ideally|preferably)\b", re.I)
 REQ_LINE = re.compile(r"\b(must|required|requires|minimum|at least|need to have)\b", re.I)
 
 YEARS = re.compile(
@@ -40,20 +45,31 @@ YEARS = re.compile(
 WORD_NUM = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
 
 
-def _years(line: str) -> tuple[float, float | None] | None:
-    s = re.sub(rf"\b({'|'.join(WORD_NUM)})\b(?=\s*(?:\(\d+\)\s*)?(?:\+|-|–|to|years?|yrs?))", lambda m: WORD_NUM[m[1].lower()], line, flags=re.I)
+def _years_in(line: str) -> tuple[float, float | None] | None:
+    s = re.sub(rf"\b({'|'.join(WORD_NUM)})\b(?=\s*(?:\(\d+\)\s*)?(?:\+|-|–|to|years?|yrs?))|\b({'|'.join(WORD_NUM)})(?=\(\d+\))", lambda m: WORD_NUM[(m[1] or m[2]).lower()], line, flags=re.I)
     s = re.sub(r"(\d+)\s*\(\d+\)", r"\1", s)
-    best = None
+    found = []
     for m in YEARS.finditer(s):
         around = s[max(0, m.start() - 50): m.end() + 70].lower()
-        if not re.search(r"experience|background|working|building|developing|professional|industry|hands-on|in a |work", around):
+        if not re.search(r"experience|background|working|building|developing|professional|industry|hands-on|in a |work|shipping|engineering|leading", around):
             continue
         if re.search(r"\b(for (?:over|more than|the (?:past|last))|we have|our company|founded|vest\w*|years old|years of age|over the (?:past|last|next))\b", s[max(0, m.start() - 40): m.end() + 20].lower()):
             continue
         a, b = float(m["a"]), float(m["b"]) if m["b"] else None
-        if a <= 20 and (best is None or a > best[0]):
-            best = (a, b)
-    return best
+        if a <= 20:
+            found.append((a, b))
+    if not found:
+        return None
+    # "MS plus 6 years, or BS plus 8" offers a choice; "4 years in AI and 6 in software" asks for both
+    return (min if len(found) > 1 and _degree(line) else max)(found, key=lambda f: f[0])
+
+
+def _years(line: str) -> tuple[float, float | None, str] | None:
+    """Reads long paragraphs one sentence at a time, so a team's history isn't taken for a requirement."""
+    whole = len(line) < 220 or line.startswith("- ")
+    parts = [line] if whole else re.split(r"(?<=[a-z\d)][.!?;])\s+", line)
+    hits = [(*y, p) for p in parts if (y := _years_in(p)) and (whole or re.search(r"\b(you|your|candidates?|must|minimum|at least|requires?|required|qualif\w+)\b", p, re.I))]
+    return max(hits, key=lambda h: h[0], default=None)
 
 
 DEG = [(4, r"\bph\.?\s?d\b|\bdoctora(?:te|l)\b"), (3, r"\bmaster(?:'|’)?s?\b(?! data)|\bm\.?s\.?c?\b(?=[ ,/)]|$)|\bmba\b"),
@@ -70,6 +86,9 @@ def _degree(line: str) -> int:
 
 
 NEG = re.compile(r"\b(not|no|never|without|isn.t|doesn.t|don.t)\b", re.I)
+
+
+OBTAIN = re.compile(r"(?:eligib\w+|willing\w*|abilit\w+|able)\b[^.]{0,40}?\b(?:obtain|for|get)\b")
 
 
 def _authorization(sentences: list[str], a: JobAnalysis) -> None:
@@ -89,8 +108,10 @@ def _authorization(sentences: list[str], a: JobAnalysis) -> None:
                 a.citizenship = a.citizenship or s
         if re.search(r"\b(?:security |secret |ts/sci |top secret |active )+clearance\b|\bts/sci\b", low):
             if re.search(r"\b(must|require[sd]?|active|current|hold|possess)\b", low) and not NEG.search(low) and not PREF_LINE.search(low) \
-                    and not re.search(r"ability to obtain|able to obtain|eligible (?:to|for)", low):
+                    and not (OBTAIN.search(low) and (re.search(r"\bor\b[^.]{0,60}" + OBTAIN.pattern, low) or not re.search(r"\b(?:active|current|hold|possess)\b", low))):
                 a.clearance = a.clearance or s
+            elif OBTAIN.search(low):
+                a.clearance_later = a.clearance_later or s
 
 
 COMP = {"Communication": "communication", "Stakeholder Management": "working with other teams", "Leadership": "leadership", "Problem Solving": "problem solving", "Agile": "agile delivery"}
@@ -113,15 +134,23 @@ def analyze(description: str, title: str = "") -> JobAnalysis:
             continue
         if section == "other" and not REQ_LINE.search(line):
             continue
+        full, aside = line, ""
+        if section != "preferred" and (cut := ASIDE.search(line)) and cut.start() > 15:
+            line, aside = line[:cut.start()], line[cut.start():]
         is_pref = section == "preferred" or bool(PREF_LINE.search(line))
         is_req = not is_pref and (section == "required" or bool(REQ_LINE.search(line)))
         skills = find_skills(line)
         (pref if is_pref else req if is_req else seen).extend(skills)
-        if y := _years(line):
-            if not is_pref:
-                years.append((0 if is_req else 1, *y, line))
+        pref.extend(find_skills(aside))
+        y = _years(line) or (_years(aside) if re.search(r"at least|minimum", aside, re.I) else None)
+        if y and section != "preferred":
+            # "7+ years of engineering - customer work is desirable": only the clause with the number counts
+            clause = next((c for c in re.split(r"\s[-–—]\s|[;(]|\.\s", y[2]) if YEARS.search(c)), y[2])
+            if not PREF_LINE.search(clause):
+                is_req = section == "required" or bool(REQ_LINE.search(full))
+                years.append((0 if is_req else 1, y[0], y[1], y[2] if y[2] != line else full))
         if d := _degree(line):
-            degrees.append((is_req and not re.search(r"or (?:equivalent|related) (?:practical |work |professional )?experience|equivalent experience", line, re.I), d if not is_pref else 0, line))
+            degrees.append((is_req and not re.search(r"(?:equivalent|related|comparable) (?:\w+ ){0,3}experience", line, re.I), d if not is_pref else 0, line))
         body = line.lstrip("•-*· ")
         if section == "duties" and len(body) > 25:
             a.responsibilities.append(body)

@@ -23,6 +23,8 @@ def test_sections_split_required_from_preferred(make_job):
 @pytest.mark.parametrize("line,years", [
     ("3+ years of experience in data", 3), ("Minimum of five years of professional experience", 5), ("two (2) years of work experience", 2),
     ("2-4 years of experience", 2), ("0 to 3 years experience in analytics", 0), ("For over 20 years our company has been working in health", None),
+    ("7+ years of engineering experience - customer-facing work is highly desirable", 7), ("5 years of frontend experience preferred", None),
+    ("Bachelor's degree - preferably in Computer Science - and at least 5 years of relevant experience", 5), ("A degree plus one(1) year of experience", 1),
     ("Equity vests over 4 years of working here", None), ("You must be 18 years of age", None),
 ])
 def test_years(line, years):
@@ -119,3 +121,28 @@ def test_html_list_items_are_not_mistaken_for_headings():
     t = html_to_text("<h3>Preferred qualifications</h3><ul><li><p>Experience with Spark</p></li><li>Kafka</li></ul>")
     assert t.splitlines() == ["Preferred qualifications", "- Experience with Spark", "- Kafka"]
     assert analyze(t).preferred_skills == ["Spark", "Kafka"]
+
+
+@pytest.mark.parametrize("line,blocked", [
+    ("Active US security clearance, or eligibility and willingness to obtain one", False), ("Active Top Secret clearance with eligibility and willingness to obtain SCI", True),
+    ("An active TS/SCI clearance, or eligibility to obtain one.", False), ("This role will require an active TS security clearance", True),
+])
+def test_clearance_you_can_obtain_later(line, blocked, make_job, profile):
+    r = m(make_job(description=line), profile)
+    assert (not r.eligible) is blocked
+    if not blocked:
+        assert any("clearance" in c for c in r.check_yourself)
+
+
+def test_phrasing_from_real_postings():
+    a = analyze("In this role, you will:\n- Use Kafka\nYou might thrive in this role if you:\n- Have 5+ years of software experience, ideally with Rust\n- Know Python\nStrong candidates may also have:\n- Scala")
+    assert (a.min_years, a.years_verified) == (5, True) and a.required_skills == ["Python"] and a.preferred_skills == ["Rust", "Scala"] and a.mentioned_skills == ["Kafka"]
+    assert analyze("Requirements:\n- MS plus 6 years, or BS plus 8 years, of experience").min_years == 6
+    long = "The team began long ago and has worked with public agencies on hard problems for 15+ years of experience in the field. " * 3
+    assert analyze(long).min_years is None
+    assert not analyze("Requirements:\n- PhD or equivalent research experience").degree_verified
+
+
+def test_thin_postings_are_not_strong_matches(make_job, profile):
+    r = m(make_job(description="Requirements:\nPython"), profile)
+    assert r.category != "Strong match" and r.parts["skills"] < 0.85

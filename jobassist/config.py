@@ -139,7 +139,7 @@ class Source(Strict):
     site: str = ""             # Workday only
     search: list[str] = []     # search words, for sources that search on their side
     urls: list[str] = []       # careers_page only
-    max_results: int = Field(200, ge=1, le=1000)
+    max_results: int = Field(100, ge=1, le=1000)  # workday, smartrecruiters and amazon only
     min_hours_between_runs: float = Field(0, ge=0)
 
     @property
