@@ -11,7 +11,7 @@ HEAD = [
     ("required", r"\b(?:thrive|good fit|great fit|right fit|love to hear from you|do well)\b.*\bif\b|background (?:might|may)|what we (?:require|value)|what you.ll (?:need|bring)"),
     ("other", r"what we offer|our (?:principles|benefits)|(?:to|how to) apply|how (?:and where )?we work|example|accommodation"),
     ("preferred", r"preferred|nice[- ]to[- ]have|bonus|\bplus(?:es)?\b|desired|ideally|stand out|extra credit|good to have"),
-    ("required", r"requirement|required|qualification|must[- ]have|what (?:you|we).{0,6}(?:need|look|bring)|who you are|you have|you.ll bring|about you|skills|experience|looking for|you might be"),
+    ("required", r"at a minimum|minimum(?!.*(?:pay|salary))|requirement|required|qualification|must[- ]have|what (?:you|we).{0,6}(?:need|look|bring)|who you are|you have|you.ll bring|about you|skills|experience|looking for|you might be"),
     ("duties", r"responsibilit|what you.ll do|what you will do|you will|the role|duties|day[- ]to[- ]day|your impact|in this role"),
     ("other", r"about (?:us|the company|the team)|benefit|perks|compensation|pay|salary|equal opportunit|eeo|who we are|our (?:mission|values)|privacy|how to apply|disclaimer|accommodation"),
 ]

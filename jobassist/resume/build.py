@@ -14,10 +14,14 @@ from ..facts import unsupported
 from ..llm import reword
 from ..matching import Candidate
 from ..models import Achievement, Job, JobAnalysis, Profile
+from ..normalize import slug
 from ..skills import canonical, find_skills, mentions
 from .pdf import ResumeError, compile_pdf, inspect_pdf
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
+
+
+STUDIED_SHOWN = 8  # keeps the coursework line from crowding out the work
 
 
 class ResumeResult(BaseModel):
@@ -74,7 +78,14 @@ def _value(x: Achievement, w: dict[str, float]) -> float:
 
 
 def _best(items: list[Achievement], w: dict[str, float], n: int) -> list[Achievement]:
-    return sorted(items, key=lambda x: -_value(x, w))[:n]
+    """Each pick favours skills the earlier ones didn't show, so three lines don't all prove the same thing."""
+    left, out, shown = list(items), [], set()
+    while left and len(out) < n:
+        pick = max(left, key=lambda x: _value(x, {s: v * (0.3 if s in shown else 1) for s, v in w.items()}))
+        left.remove(pick)
+        out.append(pick)
+        shown |= {canonical(s) for s in pick.skills} | set(find_skills(pick.text))
+    return out
 
 
 def _list(xs: list[str]) -> str:
@@ -86,10 +97,16 @@ def summary(p: Profile, a: JobAnalysis) -> str:
     s = p.headline.strip().rstrip(".")
     if yrs >= 1:
         s += f" with {yrs}+ {'year' if yrs == 1 else 'years'} of professional experience"
-    top = [x for x in a.all_skills if x in c.at_work][:4] or [x for x in a.all_skills if x in c.all][:4]
+    done_at_work = c.professional if yrs >= 1 else c.at_work
+    top = [x for x in a.all_skills if x in done_at_work][:4]
+    other = [x for x in a.all_skills if x in c.all - done_at_work - c.studied][:4]
     if top:
         s += (" in " if yrs >= 1 else " skilled in ") + _list(top)
+    elif other:
+        s += (", also skilled in " if yrs >= 1 else " skilled in ") + _list(other)
     s += "."
+    if known := [x for x in a.all_skills if x in c.studied][:4]:
+        s += f" Coursework and lab knowledge of {_list(known)}."
     done = [e for e in p.education if e.completed]
     if done:
         s += f" Holds {'an' if done[0].title[0] in 'AEFHILMNORSX' and done[0].title[1:2] in '.S' else 'a'} {done[0].title}."
@@ -102,11 +119,12 @@ def summary(p: Profile, a: JobAnalysis) -> str:
 class _Plan:
     """What goes on the page. `shrink` removes the least relevant item until it fits."""
 
-    def __init__(self, p: Profile, a: JobAnalysis, st: Settings, client=None):
+    def __init__(self, p: Profile, a: JobAnalysis, st: Settings, client=None, title: str = ""):
         w = _weights(a)
         self.w = w
         self.jobs = [(e, _best(e.achievements, w, st.resume.bullets_per_job)) for e in sorted(p.experience, key=lambda e: e.start, reverse=True)]
-        ranked = sorted(p.projects, key=lambda x: -(sum(_value(y, w) for y in x.achievements) + sum(w.get(canonical(s), 0) for s in x.stack)))
+        first = {x.name for x in p.projects if any(slug(t) in slug(title) for t in x.highlight_for)}
+        ranked = sorted(p.projects, key=lambda x: (x.name not in first, -(sum(_value(y, w) for y in x.achievements) + sum(w.get(canonical(s), 0) for s in x.stack))))
         chosen = ranked[: st.resume.projects]
         research = [x for x in chosen if x.kind == "research"]
         for extra in research[1:]:  # at most one research entry, beside the projects
@@ -132,7 +150,7 @@ class _Plan:
         return False
 
 
-def _render(p: Profile, a: JobAnalysis, plan: _Plan) -> tuple[str, list[str]]:
+def _render(p: Profile, a: JobAnalysis, plan: _Plan, title: str = "") -> tuple[str, list[str]]:
     env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES), block_start_string="((*", block_end_string="*))", variable_start_string="(((",
                              variable_end_string=")))", comment_start_string="((=", comment_end_string="=))", autoescape=False, undefined=jinja2.StrictUndefined)
     ct, asked = p.contact, set(a.all_skills)
@@ -145,6 +163,10 @@ def _render(p: Profile, a: JobAnalysis, plan: _Plan) -> tuple[str, list[str]]:
     place = ", ".join(x for x in (ct.city, ct.state) if x)
     contact = [tex(x) for x in (place, ct.phone, ct.email) if x] + links
     skills = [(tex(k), [tex(s) for s in sorted(v, key=lambda s: canonical(s) not in asked)]) for k, v in p.skills.items() if v]
+    if p.studied:
+        near = sorted(p.studied, key=lambda s: canonical(s) not in asked)
+        skills.append((tex("Coursework and Labs"), [tex(s) for s in near[:STUDIED_SHOWN]]))
+    words = set(find_skills(" ".join([title, *a.all_skills])))
     summ = summary(p, a)
     bullets = [b.text for _, bs in plan.jobs + plan.work for b in bs]
     work = [(name, [dict(name=tex(x.name), stack=[tex(s) for s in x.stack], date=tex(x.date), bullets=[tex(b.text) for b in bs]) for x, bs in plan.work if x.kind == kind])
@@ -153,7 +175,8 @@ def _render(p: Profile, a: JobAnalysis, plan: _Plan) -> tuple[str, list[str]]:
         title=tex(f"{ct.full_name} resume"), name=tex(ct.full_name), contact=contact, summary=tex(summ), skills=skills,
         jobs=[dict(title=tex(e.title), company=tex(e.company), location=tex(e.location), dates=tex(f"{_month(e.start)} - {_month(e.end)}"), bullets=[tex(b.text) for b in bs]) for e, bs in plan.jobs],
         work=[(n, x) for n, x in work if x],
-        education=[dict(title=tex(e.title), school=tex(e.school), location=tex(e.location), gpa=tex(e.gpa), dates=tex(" - ".join(x for x in (e.start, e.end) if x) + ("" if e.completed else " (in progress)"))) for e in p.education],
+        education=[dict(title=tex(e.title), school=tex(e.school), location=tex(e.location), gpa=tex(e.gpa), dates=tex(" - ".join(x for x in (e.start, e.end) if x) + ("" if e.completed else " (in progress)")),
+                        courses=[tex(x) for x in sorted(e.coursework, key=lambda x: not words & set(find_skills(x)))]) for e in p.education],
         certifications=[tex(c) for c in p.certifications])
     must = [plain(x) for x in (ct.full_name, ct.email, summ, *bullets)]
     return out, must
@@ -161,9 +184,9 @@ def _render(p: Profile, a: JobAnalysis, plan: _Plan) -> tuple[str, list[str]]:
 
 def make_resume(p: Profile, job: Job, a: JobAnalysis, st: Settings, client=None) -> ResumeResult:
     """Raises ResumeError if the result is not good enough to save."""
-    plan = _Plan(p, a, st, client)
+    plan = _Plan(p, a, st, client, job.title)
     while True:
-        source, must = _render(p, a, plan)
+        source, must = _render(p, a, plan, job.title)
         pdf, log = compile_pdf(source)
         info = inspect_pdf(pdf, log)
         if info.pages <= st.resume.max_pages:

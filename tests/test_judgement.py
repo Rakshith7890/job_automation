@@ -199,3 +199,8 @@ def test_years_far_from_the_word_experience():
 def test_years_instead_of_a_degree_are_not_a_firm_minimum():
     a = analyze("Basic Qualifications:\n- Bachelor's Degree in Engineering, or at least 6 years of experience in network engineering")
     assert not a.years_verified
+
+
+def test_at_a_minimum_heading_means_required():
+    a = analyze("At a minimum, we would like you to have:\n- 5 years of direct experience in a network security role\nIt's preferred if you have:\n- Python")
+    assert a.min_years == 5 and a.years_verified and a.preferred_skills == ["Python"]

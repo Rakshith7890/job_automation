@@ -22,7 +22,11 @@ class Candidate:
         self.listed = {canonical(s) for k, v in p.skills.items() for s in [*v, *find_skills(k)]}
         self.at_work = {canonical(s) for e in p.experience for a in e.achievements for s in [*a.skills, *find_skills(a.text)]}
         self.projects = {pr.name: {canonical(s) for s in [*pr.stack, *(x for a in pr.achievements for x in [*a.skills, *find_skills(a.text)])]} for pr in p.projects}
+        # Teaching and other roles that don't count as professional are left out of claims about professional work
+        self.professional = {canonical(s) for e in p.experience if e.counts_as_professional for a in e.achievements for s in [*a.skills, *find_skills(a.text)]}
         self.all = self.listed | self.at_work | set().union(*self.projects.values(), set())
+        self.studied = {canonical(s) for s in [*p.studied, *(x for d in p.education for c in d.coursework for x in find_skills(c))]} - self.listed - self.at_work
+        self.all |= self.studied
 
 
 def eligibility(a: JobAnalysis, job: Job, p: Profile, cfg: Matching) -> tuple[list[Finding], list[str]]:
@@ -81,8 +85,8 @@ def eligibility(a: JobAnalysis, job: Job, p: Profile, cfg: Matching) -> tuple[li
     return blockers, check
 
 
-def _share(have: set[str], want: list[str]) -> float:
-    return len([s for s in want if s in have]) / len(want) if want else 0.0
+def _share(have: set[str], want: list[str], half: set[str] = frozenset()) -> float:
+    return sum(0.5 if s in half else 1 for s in want if s in have) / len(want) if want else 0.0
 
 
 def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
@@ -93,9 +97,9 @@ def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
     # Skills: the required ones carry most of the weight
     extra = a.preferred_skills + a.mentioned_skills
     if a.required_skills and extra:
-        skills = 0.75 * _share(c.all, a.required_skills) + 0.25 * _share(c.all, extra)
+        skills = 0.75 * _share(c.all, a.required_skills, c.studied) + 0.25 * _share(c.all, extra, c.studied)
     elif a.all_skills:
-        skills = _share(c.all, a.all_skills)
+        skills = _share(c.all, a.all_skills, c.studied)
     else:
         skills = 0.5
         reasons.append("The posting names no recognisable skills, so the skill score is a neutral guess")
@@ -103,6 +107,8 @@ def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
     n = len(a.all_skills)
     skills = (skills * n + 0.5 * SURE) / (n + SURE)
     have = [s for s in a.all_skills if s in c.all]
+    if studied := [s for s in have if s in c.studied]:
+        reasons.append(f"You know these from courses or labs, so they count half: {', '.join(studied[:8])}")
     if have:
         reasons.append(f"You have {len(have)} of the {len(a.all_skills)} skills it names: {', '.join(have[:8])}")
     missing += [Finding(text=s, evidence="required", verified=True) for s in a.required_skills if s not in c.all]
@@ -191,6 +197,6 @@ def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
 
 def close_match(r: MatchResult, a: JobAnalysis, p: Profile, cfg: Matching) -> bool:
     """The bar for roles outside the main search: eligible, a good score, and most of the technical skills are yours."""
-    have = Candidate(p).all
-    hits = [s for s in a.all_skills if s in have]
-    return r.eligible and r.score >= cfg.good and len(hits) >= 4 and len(hits) >= 0.6 * len(a.all_skills)
+    c = Candidate(p)
+    hits = _share(c.all, a.all_skills, c.studied) * len(a.all_skills)
+    return r.eligible and r.score >= cfg.good and hits >= 4 and hits >= 0.6 * len(a.all_skills)

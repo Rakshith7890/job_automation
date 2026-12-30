@@ -17,13 +17,13 @@ def numbers(text: str) -> set[str]:
 
 
 def profile_text(p: Profile) -> str:
-    bits = [p.headline, *p.certifications, *p.skills, *(s for v in p.skills.values() for s in v)]
+    bits = [p.headline, *p.certifications, *p.skills, *(s for v in p.skills.values() for s in v), *p.studied]
     for e in p.experience:
         bits += [e.title, e.company, e.location, e.industry, e.start, e.end or "", *(a.text for a in e.achievements)]
     for x in p.projects:
         bits += [x.name, x.date, *x.stack, *(a.text for a in x.achievements)]
     for d in p.education:
-        bits += [d.title, d.field, d.school, d.location, d.start, d.end, d.gpa]
+        bits += [d.title, d.field, d.school, d.location, d.start, d.end, d.gpa, *d.coursework]
     return "\n".join(bits)
 
 

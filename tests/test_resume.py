@@ -106,3 +106,36 @@ def test_ai_wording_is_dropped_when_it_changes_a_fact(settings):
 
 def test_file_names_are_safe(profile, make_job):
     assert file_stem(profile, make_job(company="../../A&B", title="Data/ML: Eng"), 4, 2) == "Jordan_Example_A_B_Data_ML_Eng_4_v2"
+
+
+def test_coursework_is_labelled_and_never_called_professional(profile, make_job, settings):
+    from jobassist.analysis import enrich
+    from jobassist.matching import match
+    from jobassist.resume.build import summary
+    p = profile.model_copy(deep=True)
+    p.studied = ["5G", "OSPF"]
+    job = make_job(title="5G Network Engineer", description="Requirements:\n- Experience with 5G and OSPF")
+    a = enrich(job)
+    s = summary(p, a)
+    assert "Coursework and lab knowledge of 5G and OSPF" in s and "experience in" not in s
+    known = match(job, a, p, settings.matching).parts["skills"]
+    p.studied = []
+    unknown = match(job, a, p, settings.matching).parts["skills"]
+    p.skills["Network"] = ["5G", "OSPF"]
+    assert unknown < known < match(job, a, p, settings.matching).parts["skills"]
+
+
+def test_projects_go_first_for_the_titles_you_choose(profile, make_job, settings):
+    from jobassist.analysis import enrich
+    from jobassist.resume.build import _Plan
+    p = profile.model_copy(deep=True)
+    p.projects[-2].highlight_for = ["Network Analyst"]
+    a = enrich(make_job())
+    assert _Plan(p, a, settings, title="Junior Network Analyst").work[0][0].name == p.projects[-2].name
+
+
+def test_chosen_lines_cover_different_skills():
+    from jobassist.models import Achievement
+    from jobassist.resume.build import _best
+    a, b, c = (Achievement(text=t, skills=k) for t, k in (("One", ["Python", "SQL"]), ("Two", ["Python", "SQL"]), ("Three", ["Docker"])))
+    assert _best([a, b, c], {"Python": 3, "SQL": 3, "Docker": 3}, 2) == [a, c]

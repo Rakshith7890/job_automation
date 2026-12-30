@@ -133,6 +133,7 @@ class Education(Strict):
     end: str = ""
     gpa: str = ""
     completed: bool = True
+    coursework: list[str] = []  # course names; the ones closest to the job come first on a resume
 
 
 class Achievement(Strict):
@@ -175,6 +176,7 @@ class Project(Strict):
     date: str = ""
     url: str = ""
     achievements: list[Achievement]
+    highlight_for: list[str] = []  # job titles where this belongs first, such as "Network Analyst"
 
 
 class Preferences(Strict):
@@ -198,6 +200,7 @@ class Profile(Strict):
     experience: list[Experience] = []
     projects: list[Project] = []
     skills: dict[str, list[str]]
+    studied: list[str] = []  # known only from courses and labs: labelled that way, and counts half in the score
     certifications: list[str] = []
     preferences: Preferences = Preferences()
     approved_answers: list[ApprovedAnswer] = []

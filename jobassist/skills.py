@@ -38,14 +38,17 @@ VOCAB: dict[str, list[str]] = {
     "Wireless": ["Wi-Fi", "WiFi", "WLAN", "802.11"], "VPN": ["VPNs", "IPsec"], "Firewalls": ["firewall"], "ACLs": ["ACL", "access control lists", "access control list"],
     "NAT": ["NAT/PAT"], "DNS": [], "DHCP": [], "QoS": ["quality of service"], "Port Security": [], "802.1X": ["RADIUS", "TACACS", "TACACS+", "Cisco ISE"], "VoIP": [],
     "Network Security": [], "Network Monitoring": ["SNMP", "NetFlow"], "Network Automation": [], "Wireshark": ["packet capture", "packet captures", "tcpdump", "packet analysis"],
-    "SolarWinds": [], "Nagios": [], "Nmap": [], "GNS3": ["Packet Tracer"], "Ansible": [], "Active Directory": [], "Windows Server": [], "VMware": [],
+    "SolarWinds": [], "Nagios": [], "Nmap": [], "GNS3": [], "Packet Tracer": [], "Ansible": [], "Active Directory": [], "Windows Server": [], "VMware": [],
     "Structured Cabling": ["cabling"], "Network Documentation": ["network diagrams", "topology diagrams"], "Troubleshooting": ["troubleshoot"], "InfiniBand": ["RoCE", "RDMA"],
-    "AutoCAD": [], "Visio": [],
+    "AutoCAD": [], "Visio": [], "Subnetting": ["IP addressing", "subnets"], "OSI Model": ["OSI layers", "OSI reference model", "OSI"], "HTTP": ["HTTPS"], "Ethernet": [],
+    "5G": ["5G NR"], "LTE": ["4G"], "RAN": ["O-RAN", "Open RAN", "radio access network"], "IoT": ["IIoT", "internet of things"], "Bluetooth": ["BLE"], "MQTT": [], "Zigbee": [],
+    "Satellite Communications": ["satcom", "satellite communication", "satellite networks"], "RF": ["radio frequency"], "Transmission Lines": ["transmission line"],
+    "Optical Networking": ["DWDM", "fiber optic", "fiber optics", "optical transport"], "Embedded Systems": ["embedded software", "firmware"],
     "Communication": ["communicate", "communicator"], "Stakeholder Management": ["stakeholders", "cross-functional"], "Agile": ["scrum"],
     "Leadership": ["mentoring"], "Problem Solving": ["problem-solving"],
 }
 # Ordinary English words, so they count only with this exact capitalisation.
-CASED = {"Catalyst", "NAT", "STP", "LAN", "WAN", "LANs", "WANs", "ACL", "ACLs", "ISE", "RADIUS", "R", "Go", "Excel", "Spring", "React", "Rust", "Spark", "Hive", "Looker", "Flask", "SAS", "Git", "ML", "RAG", "Airflow", "Snowflake", "JAX", "Scala"}
+CASED = {"RAN", "RF", "OSI", "LTE", "Ethernet", "Catalyst", "NAT", "STP", "LAN", "WAN", "LANs", "WANs", "ACL", "ACLs", "ISE", "RADIUS", "R", "Go", "Excel", "Spring", "React", "Rust", "Spark", "Hive", "Looker", "Flask", "SAS", "Git", "ML", "RAG", "Airflow", "Snowflake", "JAX", "Scala"}
 # Useful in an interview, but too vague to count as a technical match.
 SOFT = {"Troubleshooting", "Communication", "Stakeholder Management", "Agile", "Leadership", "Problem Solving"}
 

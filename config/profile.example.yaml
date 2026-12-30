@@ -85,6 +85,10 @@ skills:
   Cloud and Tools: [AWS, Docker, Git, FastAPI, PostgreSQL, MLOps]
   Analytics: [Tableau, Pandas, NumPy, Data Visualization]
 
+# Things you know only from courses or labs. They are labelled that way on a resume and count half in the score.
+# Each degree above can also have `coursework: [Course name, ...]`, and each project `highlight_for: [Job title, ...]`.
+studied: []
+
 certifications: [AWS Certified Cloud Practitioner]
 
 preferences:
