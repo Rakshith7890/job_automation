@@ -67,7 +67,7 @@ def _years_in(line: str) -> tuple[float, float | None] | None:
 def _years(line: str) -> tuple[float, float | None, str] | None:
     """Reads long paragraphs one sentence at a time, so a team's history isn't taken for a requirement."""
     whole = len(line) < 220 or line.startswith("- ")
-    parts = [line] if whole else re.split(r"(?<=[a-z\d)][.!?;])\s+", line)
+    parts = [line] if whole else re.split(r"(?<=[a-z\d)][.!?;])(?<!e\.g\.)(?<!i\.e\.)\s+", line)
     hits = [(*y, p) for p in parts if (y := _years_in(p)) and (whole or re.search(r"\b(you|your|candidates?|must|minimum|at least|requires?|required|qualif\w+)\b", p, re.I))]
     return max(hits, key=lambda h: h[0], default=None)
 
@@ -195,7 +195,7 @@ def analyze(description: str, title: str = "") -> JobAnalysis:
         firm = [d for d in stated if d[0]] or stated
         pick = min(firm, key=lambda d: d[1])
         a.degree_verified, a.degree, a.degree_evidence = pick
-    _authorization(re.split(r"(?<=[a-z\d)][.!?;])\s+|\n", description), a)
+    _authorization(re.split(r"(?<=[a-z\d)][.!?;])(?<!e\.g\.)(?<!i\.e\.)\s+|\n", description), a)
     return a
 
 
