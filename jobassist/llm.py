@@ -77,5 +77,5 @@ def reword(items: list[Achievement], a: JobAnalysis, cfg: LLM, client=None) -> l
     out = []
     for old, text in zip(items, new):
         text = text.strip().rstrip(".")
-        out.append(Achievement(text=text, skills=old.skills) if faithful_rewrite(text, old.text, old.skills) else old)
+        out.append(Achievement(text=text, skills=old.skills, always=old.always) if faithful_rewrite(text, old.text, old.skills) else old)
     return out

@@ -34,9 +34,9 @@ matching:
   max_experience_gap_years: 2 # a stated minimum this far above yours rules the job out
 
 resume:
-  max_pages: 1
-  projects: 3
-  bullets_per_job: 4
+  max_pages: 1.5             # from 1 to 2
+  projects: 4
+  bullets_per_job: 7
   bullets_per_project: 2
   coverage_target: 0.8
 

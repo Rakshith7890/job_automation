@@ -1,4 +1,4 @@
-"""Chooses the most relevant true facts for a job, and typesets them on one page."""
+"""Chooses the most relevant true facts for a job, and typesets them."""
 from __future__ import annotations
 
 import re
@@ -81,11 +81,18 @@ def _best(items: list[Achievement], w: dict[str, float], n: int) -> list[Achieve
     """Each pick favours skills the earlier ones didn't show, so three lines don't all prove the same thing."""
     left, out, shown = list(items), [], set()
     while left and len(out) < n:
-        pick = max(left, key=lambda x: _value(x, {s: v * (0.3 if s in shown else 1) for s, v in w.items()}))
+        pick = max(left, key=lambda x: (x.always, _value(x, {s: v * (0.3 if s in shown else 1) for s, v in w.items()})))
         left.remove(pick)
         out.append(pick)
         shown |= {canonical(s) for s in pick.skills} | set(find_skills(pick.text))
     return out
+
+
+def _order(chosen: list[Achievement], original: list[Achievement]) -> list[Achievement]:
+    """The most relevant line first, then the order you wrote them in, which is usually the strongest first."""
+    at = {id(x): i for i, x in enumerate(original)}
+    by_text = {x.text: i for i, x in enumerate(original)}
+    return chosen[:1] + sorted(chosen[1:], key=lambda x: at.get(id(x), by_text.get(x.text, len(original))))
 
 
 def _list(xs: list[str]) -> str:
@@ -150,7 +157,7 @@ class _Plan:
         return False
 
 
-def _render(p: Profile, a: JobAnalysis, plan: _Plan, title: str = "") -> tuple[str, list[str]]:
+def _render(p: Profile, a: JobAnalysis, plan: _Plan, title: str = "", own_summary: str = "") -> tuple[str, list[str]]:
     env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES), block_start_string="((*", block_end_string="*))", variable_start_string="(((",
                              variable_end_string=")))", comment_start_string="((=", comment_end_string="=))", autoescape=False, undefined=jinja2.StrictUndefined)
     ct, asked = p.contact, set(a.all_skills)
@@ -167,13 +174,13 @@ def _render(p: Profile, a: JobAnalysis, plan: _Plan, title: str = "") -> tuple[s
         near = sorted(p.studied, key=lambda s: canonical(s) not in asked)
         skills.append((tex("Coursework and Labs"), [tex(s) for s in near[:STUDIED_SHOWN]]))
     words = set(find_skills(" ".join([title, *a.all_skills])))
-    summ = summary(p, a)
+    summ = " ".join(own_summary.split()) or summary(p, a)
     bullets = [b.text for _, bs in plan.jobs + plan.work for b in bs]
-    work = [(name, [dict(name=tex(x.name), stack=[tex(s) for s in x.stack], date=tex(x.date), bullets=[tex(b.text) for b in bs]) for x, bs in plan.work if x.kind == kind])
+    work = [(name, [dict(name=tex(x.name), stack=[tex(s) for s in x.stack], date=tex(x.date), bullets=[tex(b.text) for b in _order(bs, x.achievements)]) for x, bs in plan.work if x.kind == kind])
             for name, kind in (("Projects", "project"), ("Research", "research"))]
     out = env.get_template("resume.tex").render(
         title=tex(f"{ct.full_name} resume"), name=tex(ct.full_name), contact=contact, summary=tex(summ), skills=skills,
-        jobs=[dict(title=tex(e.title), company=tex(e.company), location=tex(e.location), dates=tex(f"{_month(e.start)} - {_month(e.end)}"), bullets=[tex(b.text) for b in bs]) for e, bs in plan.jobs],
+        jobs=[dict(title=tex(e.title), company=tex(e.company), location=tex(e.location), dates=tex(f"{_month(e.start)} - {_month(e.end)}"), bullets=[tex(b.text) for b in _order(bs, e.achievements)]) for e, bs in plan.jobs],
         work=[(n, x) for n, x in work if x],
         education=[dict(title=tex(e.title), school=tex(e.school), location=tex(e.location), gpa=tex(e.gpa), dates=tex(" - ".join(x for x in (e.start, e.end) if x) + ("" if e.completed else " (in progress)")),
                         courses=[tex(x) for x in sorted(e.coursework, key=lambda x: not words & set(find_skills(x)))]) for e in p.education],
@@ -182,19 +189,20 @@ def _render(p: Profile, a: JobAnalysis, plan: _Plan, title: str = "") -> tuple[s
     return out, must
 
 
-def make_resume(p: Profile, job: Job, a: JobAnalysis, st: Settings, client=None) -> ResumeResult:
-    """Raises ResumeError if the result is not good enough to save."""
+def make_resume(p: Profile, job: Job, a: JobAnalysis, st: Settings, client=None, own_summary: str = "") -> ResumeResult:
+    """`own_summary` replaces the generated one, and is checked against the profile like everything else. Raises ResumeError if the result is not good enough to save."""
     plan = _Plan(p, a, st, client, job.title)
     while True:
-        source, must = _render(p, a, plan, job.title)
+        source, must = _render(p, a, plan, job.title, own_summary)
         pdf, log = compile_pdf(source)
         info = inspect_pdf(pdf, log)
-        if info.pages <= st.resume.max_pages:
+        if info.length <= st.resume.max_pages + 0.02:
             break
         # Bullets take one or two lines, so removing a third as many as overflowed lines never overshoots
-        steps = max(1, info.lines_after(st.resume.max_pages) // 3)
+        lines = sum(info.page_lines) * (info.length - st.resume.max_pages) / info.length
+        steps = max(1, int(lines) // 3)
         if not any([plan.shrink() for _ in range(steps)]):
-            raise ResumeError(f"Your profile doesn't fit on {st.resume.max_pages} page(s). Shorten the skills list or remove an older job.")
+            raise ResumeError(f"Your profile doesn't fit on {st.resume.max_pages:g} pages. Shorten the skills list or remove an older job.")
     problems = info.problems(must)
     text = " ".join(must)
     if bad := unsupported(text, p):

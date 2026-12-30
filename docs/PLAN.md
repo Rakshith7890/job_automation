@@ -12,7 +12,7 @@ Each step is tested before the next one depends on it.
 | 1. Foundations | `models`, `config`, `tracker`, `security` | bad config is rejected; history survives re-runs; secrets are caught |
 | 2. Discovery | `sources/*`, `http`, `normalize`, `discovery` | each adapter parses its documented response shape; duplicates merge |
 | 3. Judgement | `analysis`, `matching`, `scam` | hard blockers are separate from the score; every result has a reason |
-| 4. Resume | `resume/*`, `facts`, `llm` | one page, extractable text, no fact that is not in the profile |
+| 4. Resume | `resume/*`, `facts`, `llm` | page limit, extractable text, no fact that is not in the profile |
 | 5. Applications | `browser/*` | fills safe fields, leaves sensitive ones, never submits |
 | 6. Daily use | `dashboard`, `outreach`, `scheduler`, `notify`, `cli` | numbers equal the tracker's records |
 | 7. Whole system | demo, integration tests, docs | the demo runs offline end to end |

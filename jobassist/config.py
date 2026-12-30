@@ -62,9 +62,9 @@ class Matching(Strict):
 
 
 class ResumeCfg(Strict):
-    max_pages: int = Field(1, ge=1, le=2)
-    projects: int = Field(3, ge=0, le=5)
-    bullets_per_job: int = Field(4, ge=1, le=8)
+    max_pages: float = Field(1.5, ge=1, le=2)  # 1.5 = one page and a half
+    projects: int = Field(4, ge=0, le=5)
+    bullets_per_job: int = Field(7, ge=1, le=8)
     bullets_per_project: int = Field(2, ge=1, le=5)
     coverage_target: float = Field(0.8, ge=0, le=1)
 

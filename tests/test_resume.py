@@ -22,13 +22,15 @@ def test_special_characters_are_escaped():
 
 
 @latex
-def test_resume_is_one_page_readable_and_true(profile, make_job, settings):
+def test_resume_fits_the_page_limit_and_is_readable_and_true(profile, make_job, settings):
     job = make_job()
     r = make_resume(profile, job, analyze(job.description, job.title), settings)
     info = inspect_pdf(r.pdf)
-    assert r.pages == info.pages == 1
+    assert r.pages == info.pages <= 2 and info.length <= settings.resume.max_pages + 0.02
     for s in ("Jordan Example", "jordan@example.com", "reducing forecast error by 14%", "PROJECTS", "EDUCATION"):
-        assert s in info.text
+        assert s in " ".join(info.text.split())
+    at = [info.text.index(h) for h in ("SUMMARY", "EDUCATION", "SKILLS", "EXPERIENCE", "PROJECTS")]
+    assert at == sorted(at)
     assert "Kubernetes" in r.not_yours and "Kubernetes" not in info.text
     assert r.coverage >= 0.8 and not unsupported(info.text.replace(profile.contact.phone, ""), profile)
 
@@ -48,7 +50,7 @@ def test_long_profile_is_trimmed_to_one_page(profile, make_job, settings):
     profile.experience = [e.model_copy(update={"company": f"Company {i}", "achievements": e.achievements * 2}) for i in range(5)]
     settings.resume.bullets_per_job = 8
     job = make_job()
-    assert make_resume(profile, job, analyze(job.description), settings).pages == 1
+    assert make_resume(profile, job, analyze(job.description), settings).pages <= 2
     profile.experience = profile.experience * 6
     with pytest.raises(ResumeError, match="fit"):
         make_resume(profile, job, analyze(job.description), settings)
@@ -139,3 +141,14 @@ def test_chosen_lines_cover_different_skills():
     from jobassist.resume.build import _best
     a, b, c = (Achievement(text=t, skills=k) for t, k in (("One", ["Python", "SQL"]), ("Two", ["Python", "SQL"]), ("Three", ["Docker"])))
     assert _best([a, b, c], {"Python": 3, "SQL": 3, "Docker": 3}, 2) == [a, c]
+    b.always = True
+    assert _best([a, b, c], {"Python": 3, "SQL": 3, "Docker": 3}, 2) == [b, c]
+
+
+def test_your_own_summary_is_used_and_checked(profile, make_job, settings):
+    from jobassist.analysis import enrich
+    job = make_job()
+    a = enrich(job)
+    assert "Loves tidy data." in " ".join(make_resume(profile, job, a, settings, own_summary="Loves tidy data.").tex.split())
+    with pytest.raises(ResumeError):
+        make_resume(profile, job, a, settings, own_summary="Expert in Kubernetes with 12 years of experience.")

@@ -59,7 +59,8 @@ class App:
 
     def resume_for(self, r: Row, job: Job | None = None) -> Path:
         job = job or r.job
-        res = make_resume(self.profile, job, analyze(job.description, job.title), self.st)
+        own = self.st.private_dir / "summaries" / f"{r.id}.txt"  # your own opening paragraph for this job, if you wrote one
+        res = make_resume(self.profile, job, analyze(job.description, job.title), self.st, own_summary=own.read_text("utf-8") if own.exists() else "")
         v = self.tr.next_version(r.id)
         folder = self.st.private_dir / "resumes"
         folder.mkdir(parents=True, exist_ok=True)
@@ -69,7 +70,7 @@ class App:
         pdf.write_bytes(res.pdf)
         self.tr.add_resume(r.id, v, str(tex), str(pdf), res.report())
         cov = f"covers {len(res.shown)} of the {len(res.asked)} skills it names" if res.asked else "general version"
-        print(f"  Resume: {pdf} ({res.pages} page, {cov})")
+        print(f"  Resume: {pdf} ({res.pages} page{"s" if res.pages > 1 else ""}, {cov})")
         for w in res.warnings:
             print(f"    Note: {w}")
         return pdf

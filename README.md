@@ -1,6 +1,6 @@
 # Job application assistant
 
-Finds jobs from public career sources, ranks them against your real experience, tailors a one-page
+Finds jobs from public career sources, ranks them against your real experience, tailors a page-and-a-half
 resume for each, fills the parts of the application it is sure about, and keeps track of everything.
 
 **You review and submit every application yourself.** The program has no code that can press Submit.

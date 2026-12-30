@@ -139,6 +139,7 @@ class Education(Strict):
 class Achievement(Strict):
     """One true statement about you. Resumes are assembled only from these."""
     text: str
+    always: bool = False  # your strongest line: it leads its job on every resume
     skills: list[str] = []
 
 

@@ -56,6 +56,7 @@ class PdfInfo:
     overflow_pt: float
     letter: bool
     page_lines: list[int]
+    length: float = 1.0  # in pages: 1.5 means the text ends halfway down the second page
 
     def lines_after(self, page: int) -> int:
         return sum(self.page_lines[page:])
@@ -81,4 +82,8 @@ def inspect_pdf(pdf: bytes, log: str = "") -> PdfInfo:
     over = max((float(x) for x in re.findall(r"Overfull \\hbox \(([\d.]+)pt too wide\)", log)), default=0.0)
     box = r.pages[0].mediabox
     texts = [p.extract_text() for p in r.pages]
-    return PdfInfo(len(texts), "\n".join(texts), over, abs(box.width - 612) < 1 and abs(box.height - 792) < 1, [len(t.splitlines()) for t in texts])
+    ys: list[float] = []
+    r.pages[-1].extract_text(visitor_text=lambda t, cm, tm, font, size: ys.append(cm[1] * tm[4] + cm[3] * tm[5] + cm[5]) if t.strip() else None)
+    top, bottom = float(box.height) - 36, 36.0  # inside the half-inch margins
+    used = min(1.0, max(0.0, (top - min(ys)) / (top - bottom))) if ys else 0.0
+    return PdfInfo(len(texts), "\n".join(texts), over, abs(box.width - 612) < 1 and abs(box.height - 792) < 1, [len(t.splitlines()) for t in texts], len(texts) - 1 + used)
