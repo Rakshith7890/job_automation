@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from .analysis import enrich
 from .config import Search, Settings, Source
 from .http import Http, SourceError
-from .matching import match
+from .matching import close_match, match
 from .models import Job, Profile, utcnow
 from .normalize import in_us, norm_company, slug
 from .scam import check
@@ -18,7 +19,8 @@ from .tracker import Tracker
 
 log = logging.getLogger(__name__)
 EXPAND = {"ml": "machine learning", "genai": "generative ai", "gen ai": "generative ai", "bi": "business intelligence", "swe": "software engineer", "sde": "software engineer",
-          "developer": "engineer", "llms": "llm", "scientists": "scientist", "engineers": "engineer", "analysts": "analyst"}
+          "developer": "engineer", "llms": "llm", "scientists": "scientist", "engineers": "engineer", "analysts": "analyst", "networking": "network", "networks": "network",
+          "technicians": "technician", "administrators": "administrator", "sysadmin": "systems administrator", "system administrator": "systems administrator"}
 # Words that may sit inside a role's name without changing the job, as in "Data Platform Engineer"
 INSIDE = "platform|software|infrastructure|pipeline|warehouse|ops|operations|product|solutions|research|applied|and|ai|machine learning"
 
@@ -43,7 +45,7 @@ GERMAN = re.compile(r"\(\s*(?:[mfwdx]|all genders)(?:\s*/\s*(?:[mfwdx]|gn|div))+
 
 def why_skip(j: Job, s: Search, now: datetime | None = None) -> str | None:
     now = now or utcnow()
-    if not role_of(j.title, s.target_roles):
+    if not role_of(j.title, s.target_roles + s.other_roles):
         return "role"
     if wrong_level(j.title, s):
         return "level"
@@ -91,19 +93,46 @@ def record(job: Job, profile: Profile, st: Settings, tr: Tracker) -> tuple[int, 
     return tr.upsert(job, match(job, a, profile, st.matching), check(job))
 
 
+def _read_all(st: Settings, sources: list[Source], http: Http | None) -> dict[str, list[Job] | SourceError]:
+    """Reads different sites side by side. Sources on the same site take turns, so no site gets more requests than before."""
+    roles = st.search.target_roles + st.search.other_roles
+    sites: dict[str, list[Source]] = {}
+    for s in sources:
+        sites.setdefault(s.host or s.type, []).append(s)
+
+    def site(group: list[Source]) -> dict[str, list[Job] | SourceError]:
+        client, out = http or Http(), {}
+        for src in group:
+            try:
+                out[src.label] = fetch(client, src, lambda title: bool(role_of(title, roles)) and not wrong_level(title, st.search))
+            except SourceError as e:
+                out[src.label] = e
+        return out
+
+    got: dict[str, list[Job] | SourceError] = {}
+    if sites:
+        with ThreadPoolExecutor(min(8, len(sites))) as pool:
+            for part in pool.map(site, sites.values()):
+                got |= part
+    return got
+
+
 def discover(st: Settings, sources: list[Source], profile: Profile, tr: Tracker, http: Http | None = None) -> RunReport:
-    http, rep = http or Http(), RunReport()
+    rep = RunReport()
     kept_ids: set[int] = set()
+    due = []
     for src in (s for s in sources if s.enabled):
         last = tr.meta(f"read:{src.label}")
         if last and src.min_hours_between_runs and utcnow() - datetime.fromisoformat(last) < timedelta(hours=src.min_hours_between_runs):
             rep.resting.append(src.label)
             continue
-        try:
-            jobs = fetch(http, src, lambda title: bool(role_of(title, st.search.target_roles)) and not wrong_level(title, st.search))
-        except SourceError as e:
-            rep.failed[src.label] = str(e)
-            log.warning("%s: %s", src.label, e)
+        due.append(src)
+    got = _read_all(st, due, http)
+    for src in due:
+        jobs = got[src.label]
+        if isinstance(jobs, SourceError):
+            rep.failed[src.label] = str(jobs)
+            log.warning("%s: %s", src.label, jobs)
             continue
         tr.set_meta(f"read:{src.label}", utcnow().isoformat())
         rep.read += len(jobs)
@@ -111,6 +140,11 @@ def discover(st: Settings, sources: list[Source], profile: Profile, tr: Tracker,
             if why := why_skip(j, st.search):
                 rep.skipped[why] = rep.skipped.get(why, 0) + 1
                 continue
+            if not role_of(j.title, st.search.target_roles):
+                a = enrich(j)
+                if not close_match(match(j, a, profile, st.matching), a, profile, st.matching):
+                    rep.skipped["not close enough"] = rep.skipped.get("not close enough", 0) + 1
+                    continue
             jid, new = record(j, profile, st, tr)
             kept_ids.add(jid)
             if new:

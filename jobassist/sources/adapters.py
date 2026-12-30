@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Callable, Iterator
 from urllib.parse import quote, urljoin
 
@@ -37,6 +38,8 @@ def fetch(http: Http, src: Source, want: Want = lambda title: True) -> list[Job]
     try:
         for raw in ADAPTERS[src.type](http, src, want):
             try:
+                if not want(str(raw.get("title") or "")):
+                    raw["description"] = ""  # it will be left out by its title, so don't spend time reading it
                 jobs.append(_finish(raw, src))
             except (ValidationError, TypeError, ValueError, AttributeError):
                 bad += 1
@@ -81,7 +84,15 @@ def greenhouse(http: Http, src: Source, want: Want):
     _need(src, "board")
     data = http.json(f"https://boards-api.greenhouse.io/v1/boards/{quote(src.board)}/jobs?content=true")
     for j in data["jobs"]:
-        yield dict(source_id=j.get("id"), title=j.get("title"), location=(j.get("location") or {}).get("name") or "",
+        place, work = (j.get("location") or {}).get("name") or "", ""
+        if re.fullmatch(r"\W*(hybrid|in.?office|on.?site|distributed|flexible|remote)?\W*", place, re.I):
+            # Some companies put the way of working here and the cities in a field of their own
+            for m in j.get("metadata") or []:
+                if "location" in str(m.get("name")).lower() and m.get("value"):
+                    v = m["value"]
+                    place, work = "; ".join(map(str, v)) if isinstance(v, list) else str(v), place
+                    break
+        yield dict(source_id=j.get("id"), title=j.get("title"), location=place, workplace=work,
                    # updated_at changes on every edit, so it is only a fallback for the posting date
                    posted_at=j.get("first_published") or j.get("updated_at"), description=j.get("content") or "",
                    url=j.get("absolute_url"), requisition_id=j.get("requisition_id") or "")

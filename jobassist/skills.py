@@ -31,13 +31,23 @@ VOCAB: dict[str, list[str]] = {
     "REST APIs": ["REST API", "RESTful"], "FastAPI": [], "Flask": [], "Django": [], "React": [], "Node.js": ["nodejs"], "Spring": ["spring boot"],
     "GraphQL": [], "Microservices": [], "Distributed Systems": [],
     "Tableau": [], "Power BI": ["powerbi"], "Looker": [], "Excel": [], "Data Visualization": ["data visualisation", "dashboards", "dashboarding"],
+    "Cisco": ["Catalyst", "IOS-XE", "IOS XE", "NX-OS", "CCNA", "CCNP"], "Juniper": ["Junos"], "Arista": [], "Palo Alto": ["PAN-OS"], "Fortinet": ["FortiGate", "FortiOS"], "Meraki": [],
+    "Routing and Switching": ["routing & switching", "routers and switches", "switches and routers", "routing protocols", "switching and routing"],
+    "BGP": [], "OSPF": [], "EIGRP": [], "MPLS": [], "HSRP": ["VRRP"], "VXLAN": ["EVPN"], "SD-WAN": ["SDWAN"], "TCP/IP": ["TCP / IP"],
+    "VLANs": ["VLAN"], "STP": ["spanning tree"], "EtherChannel": ["LACP", "port channel"], "LAN/WAN": ["LAN", "WAN", "LANs", "WANs"],
+    "Wireless": ["Wi-Fi", "WiFi", "WLAN", "802.11"], "VPN": ["VPNs", "IPsec"], "Firewalls": ["firewall"], "ACLs": ["ACL", "access control lists", "access control list"],
+    "NAT": ["NAT/PAT"], "DNS": [], "DHCP": [], "QoS": ["quality of service"], "Port Security": [], "802.1X": ["RADIUS", "TACACS", "TACACS+", "Cisco ISE"], "VoIP": [],
+    "Network Security": [], "Network Monitoring": ["SNMP", "NetFlow"], "Network Automation": [], "Wireshark": ["packet capture", "packet captures", "tcpdump", "packet analysis"],
+    "SolarWinds": [], "Nagios": [], "Nmap": [], "GNS3": ["Packet Tracer"], "Ansible": [], "Active Directory": [], "Windows Server": [], "VMware": [],
+    "Structured Cabling": ["cabling"], "Network Documentation": ["network diagrams", "topology diagrams"], "Troubleshooting": ["troubleshoot"], "InfiniBand": ["RoCE", "RDMA"],
+    "AutoCAD": [], "Visio": [],
     "Communication": ["communicate", "communicator"], "Stakeholder Management": ["stakeholders", "cross-functional"], "Agile": ["scrum"],
     "Leadership": ["mentoring"], "Problem Solving": ["problem-solving"],
 }
 # Ordinary English words, so they count only with this exact capitalisation.
-CASED = {"R", "Go", "Excel", "Spring", "React", "Rust", "Spark", "Hive", "Looker", "Flask", "SAS", "Git", "ML", "RAG", "Airflow", "Snowflake", "JAX", "Scala"}
+CASED = {"Catalyst", "NAT", "STP", "LAN", "WAN", "LANs", "WANs", "ACL", "ACLs", "ISE", "RADIUS", "R", "Go", "Excel", "Spring", "React", "Rust", "Spark", "Hive", "Looker", "Flask", "SAS", "Git", "ML", "RAG", "Airflow", "Snowflake", "JAX", "Scala"}
 # Useful in an interview, but too vague to count as a technical match.
-SOFT = {"Communication", "Stakeholder Management", "Agile", "Leadership", "Problem Solving"}
+SOFT = {"Troubleshooting", "Communication", "Stakeholder Management", "Agile", "Leadership", "Problem Solving"}
 
 
 def _compile(name: str) -> re.Pattern:

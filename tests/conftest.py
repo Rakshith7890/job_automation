@@ -3,11 +3,18 @@ from pathlib import Path
 
 import pytest
 
+from jobassist import config
 from jobassist.config import load_profile, load_settings
 from jobassist.models import Job, utcnow
 from jobassist.tracker import Tracker
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(autouse=True)
+def ignore_private_settings(monkeypatch):
+    """The tests check the shipped settings, not the ones of whoever runs them."""
+    monkeypatch.setattr(config, "_local", lambda path: path)
 
 
 @pytest.fixture

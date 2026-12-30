@@ -15,6 +15,7 @@ search:
     - Business Intelligence Engineer
     - Analytics Engineer
     - Applied Scientist
+  other_roles: []             # further roles, kept only when most of the named skills are yours
   exclude_title_words: [senior, sr, staff, principal, lead, manager, director, head, vp, president, distinguished, fellow, architect, iii, iv, v, intern, internship]
   target_companies: []        # leave empty for all
   exclude_companies: []

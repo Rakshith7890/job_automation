@@ -276,3 +276,18 @@ def test_a_site_that_says_slow_down_is_left_alone():
 def test_unwanted_titles_cost_no_extra_requests():
     http = FakeHttp()
     assert fetch(http, SRC["workday"], lambda t: False) == [] and len(http.calls) == 1
+
+
+@pytest.mark.parametrize("title, role", [("Network Engineer", "Network Engineer"), ("Networking Engineer II", "Network Engineer"),
+    ("Network Security Engineer", "Network Security Engineer"), ("Network Success Manager", None), ("System Administrator", "Systems Administrator")])
+def test_network_roles(title, role):
+    assert role_of(title, ["Network Engineer", "Network Security Engineer", "Systems Administrator"]) == role
+
+
+def test_greenhouse_reads_cities_kept_in_a_separate_field():
+    class H:
+        def json(self, url, **kw):
+            return {"jobs": [dict(id=1, title="Network Engineer", location={"name": "Hybrid"}, content="x", absolute_url="https://a.com/1",
+                                  metadata=[{"name": "Job Posting Location", "value": ["Austin, US", "London, UK"]}])]}
+    j = fetch(H(), Source(type="greenhouse", company="A", board="a"))[0]
+    assert j.location == "Austin, US; London, UK" and j.workplace == "hybrid"

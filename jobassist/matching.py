@@ -187,3 +187,10 @@ def match(job: Job, a: JobAnalysis, p: Profile, cfg: Matching) -> MatchResult:
         category, rec = "Low match", "Probably not worth your time"
     return MatchResult(score=score, category=category, parts=parts, weights=weights, eligible=not blockers,
                        blockers=blockers, check_yourself=check, reasons=reasons, missing=missing, recommendation=rec)
+
+
+def close_match(r: MatchResult, a: JobAnalysis, p: Profile, cfg: Matching) -> bool:
+    """The bar for roles outside the main search: eligible, a good score, and most of the technical skills are yours."""
+    have = Candidate(p).all
+    hits = [s for s in a.all_skills if s in have]
+    return r.eligible and r.score >= cfg.good and len(hits) >= 4 and len(hits) >= 0.6 * len(a.all_skills)

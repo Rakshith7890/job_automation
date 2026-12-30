@@ -20,6 +20,7 @@ class ConfigError(Exception):
 
 class Search(Strict):
     target_roles: list[str]
+    other_roles: list[str] = []       # kept only when the job is a close match
     exclude_title_words: list[str] = []
     target_companies: list[str] = []  # empty = all companies
     exclude_companies: list[str] = []

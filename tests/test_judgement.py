@@ -1,10 +1,10 @@
 """Analysis, eligibility, scoring and scam checks."""
 import pytest
 
-from jobassist.analysis import analyze
+from jobassist.analysis import analyze, enrich
 from jobassist.config import Matching
 from jobassist.matching import match
-from jobassist.models import Safety
+from jobassist.models import Job, Safety
 from jobassist.scam import check
 from jobassist.skills import find_skills, mentions
 
@@ -171,3 +171,31 @@ def test_working_now_without_sponsorship_but_needing_it_later(line, blocked, mak
 def test_anywhere_in_the_us(make_job, profile):
     profile.preferences.locations = []
     assert m(make_job(location="Boise, ID"), profile).parts["preferences"] == 1
+
+
+def test_network_skills_are_recognised():
+    from jobassist.skills import find_skills
+    got = set(find_skills("Configure Cisco Catalyst switches, FortiGate firewalls, LACP trunks, 802.1X with RADIUS, WAN links and OSPF"))
+    assert {"Cisco", "Fortinet", "Firewalls", "EtherChannel", "802.1X", "LAN/WAN", "OSPF"} <= got
+    assert not {"LAN/WAN", "NAT", "Cisco"} & set(find_skills("A plan to be a catalyst for change, wan or nat"))
+
+
+def test_other_roles_need_a_close_match(profile, settings):
+    from jobassist.matching import close_match
+    def close(text):
+        job = Job(source="x", source_id="1", title="Engineer", company="A", url="https://a.com/1", location="Austin, TX", description=text)
+        a = enrich(job)
+        return close_match(match(job, a, profile, settings.matching), a, profile, settings.matching)
+    assert close("Requirements:\n- Python, SQL, Airflow and Snowflake\n- Docker")
+    assert not close("Requirements:\n- Python\n- Rust, Scala, Go, Kubernetes and Terraform")
+    assert not close("Requirements:\n- Python, SQL, Airflow and Snowflake\n- U.S. citizenship is required")
+
+
+def test_years_far_from_the_word_experience():
+    a = analyze("Basic qualifications:\n- 4+ years of automation scripting using Python, Bash, Shell and/or Perl, or a similar language experience")
+    assert a.min_years == 4 and a.years_verified
+
+
+def test_years_instead_of_a_degree_are_not_a_firm_minimum():
+    a = analyze("Basic Qualifications:\n- Bachelor's Degree in Engineering, or at least 6 years of experience in network engineering")
+    assert not a.years_verified

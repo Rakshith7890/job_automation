@@ -50,7 +50,7 @@ def _years_in(line: str) -> tuple[float, float | None] | None:
     s = re.sub(r"(\d+)\s*\(\d+\)", r"\1", s)
     found = []
     for m in YEARS.finditer(s):
-        around = s[max(0, m.start() - 50): m.end() + 70].lower()
+        around = s[max(0, m.start() - 50): m.end() + 140].lower()
         if not re.search(r"experience|background|working|building|developing|professional|industry|hands-on|in a |work|shipping|engineering|leading", around):
             continue
         if re.search(r"\b(for (?:over|more than|the (?:past|last))|we have|our company|founded|vest\w*|years old|years of age|over the (?:past|last|next))\b", s[max(0, m.start() - 40): m.end() + 20].lower()):
@@ -165,6 +165,8 @@ def analyze(description: str, title: str = "") -> JobAnalysis:
             clause = next((c for c in re.split(r"\s[-–—]\s|[;(]|\.\s", y[2]) if YEARS.search(c)), y[2])
             if not PREF_LINE.search(clause):
                 is_req = section == "required" or bool(REQ_LINE.search(full))
+                if _degree(line) and re.search(r"\bor\b(?: at least| a minimum of)? \d+\+? years", line, re.I):
+                    is_req = False  # the years stand in for the degree, so a graduate may not need them
                 years.append((0 if is_req else 1, y[0], y[1], y[2] if y[2] != line else full))
         if d := _degree(line):
             degrees.append((is_req and not re.search(r"(?:equivalent|related|comparable) (?:\w+ ){0,3}experience", line, re.I), d if not is_pref else 0, line))
