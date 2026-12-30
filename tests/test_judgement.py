@@ -153,7 +153,9 @@ def test_thin_postings_are_not_strong_matches(make_job, profile):
 @pytest.mark.parametrize("line,blocked", [
     ("Visa sponsorship is not available for this position", False), ("Work authorization is required (CPT/OPT is accepted) - visa sponsorship is unavailable", False),
     ("Authorization to work in the United States without current or future visa sponsorship.", True), ("We cannot consider candidates on OPT or CPT.", True),
-    ("Know CPT codes, not just ICD-10", False), ("Opt in to our newsletter, not required", False),
+    ("Know CPT codes, not just ICD-10", False),
+    ("Employment is contingent on either verifying U.S. Person status (e.g. U.S. citizen, U.S. permanent resident) or obtaining any necessary license", False),
+    ("Opt in to our newsletter, not required", False),
 ])
 def test_working_now_without_sponsorship_but_needing_it_later(line, blocked, make_job, profile):
     w = profile.work_authorization
